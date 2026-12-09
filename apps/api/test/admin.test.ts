@@ -196,6 +196,36 @@ describe("convites", () => {
     expect(inv.guests).toHaveLength(2);
   });
 
+  it("lado é opcional: sem lado (ou vazio) grava null; lado desconhecido é recusado", async () => {
+    for (const side of [undefined, "", null]) {
+      const res = await admin("/invitations", {
+        method: "POST",
+        body: json({
+          label: `Sem Lado Teste ${run}`,
+          ...(side === undefined ? {} : { side }),
+          maxGuests: 1,
+          guests: [{ name: "Téo Teste", isChild: true }],
+        }),
+      });
+      expect(res.status).toBe(201);
+      const created = ((await res.json()) as { invitation: AdminInvitation }).invitation;
+      createdInvitations.push(created.id);
+      expect(created.side).toBeNull();
+      expect(created.guests[0]).toMatchObject({ isChild: true, ageRange: null });
+    }
+    const bad = await admin("/invitations", {
+      method: "POST",
+      body: json({
+        label: `Lado Ruim ${run}`,
+        side: "noiva",
+        maxGuests: 1,
+        guests: [{ name: "Zé Teste" }],
+      }),
+    });
+    expect(bad.status).toBe(422);
+    expect(((await bad.json()) as { error: { message: string } }).error.message).toMatch(/Lado/);
+  });
+
   it("valida o formulário com mensagem em português", async () => {
     const res = await admin("/invitations", {
       method: "POST",

@@ -39,7 +39,8 @@ export const invitations = mysqlTable("invitations", {
   token: varchar("token", { length: 26 }).notNull().unique(),
   label: varchar("label", { length: 191 }).notNull(),
   maxGuests: int("max_guests").notNull().default(1),
-  side: mysqlEnum("side", SIDES).notNull(),
+  /** Lado (Dani ou Gustavo); opcional: null = sem lado. */
+  side: mysqlEnum("side", SIDES),
   allowPlusOne: boolean("allow_plus_one").notNull().default(false),
   /** Contato do grupo para o e-mail de confirmação e para os noivos. Preenchido no RSVP. */
   contactEmail: varchar("contact_email", { length: 191 }),

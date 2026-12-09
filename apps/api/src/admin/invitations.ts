@@ -181,7 +181,7 @@ export function adminInvitationRoutes(deps: AdminDeps) {
         rows.push([
           g.name,
           inv.label,
-          inv.side === "dani" ? "Dani" : "Gustavo",
+          inv.side === "dani" ? "Dani" : inv.side === "gustavo" ? "Gustavo" : "",
           STATUS_LABEL[g.rsvpStatus],
           g.isChild ? "Criança" : "Adulto",
           g.ageRange ? (AGE_LABEL[g.ageRange] ?? g.ageRange) : "",

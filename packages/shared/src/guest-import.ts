@@ -23,9 +23,9 @@ export const IMPORT_COLUMNS: readonly ImportColumn[] = [
   },
   {
     key: "lado",
-    required: true,
+    required: false,
     aliases: [],
-    help: "Dani ou Gustavo.",
+    help: "Dani ou Gustavo (vazio = sem lado; dá para escolher depois no convite).",
   },
   {
     key: "nome",
@@ -43,7 +43,7 @@ export const IMPORT_COLUMNS: readonly ImportColumn[] = [
     key: "faixa_etaria",
     required: false,
     aliases: ["faixa", "idade", "faixa etária"],
-    help: "Só para criança: 0-2, 3-7 ou 8-12.",
+    help: "Só para criança: 0-2, 3-7 ou 8-12. Se faltar, a criança é importada e o painel avisa para completar depois.",
   },
   {
     key: "telefone",
@@ -94,7 +94,8 @@ export interface ImportGuestPreview {
 
 export interface ImportInvitationPreview {
   label: string;
-  side: "dani" | "gustavo";
+  /** null = sem lado. */
+  side: "dani" | "gustavo" | null;
   maxGuests: number;
   allowPlusOne: boolean;
   contactPhone: string | null;
@@ -111,6 +112,8 @@ export interface ImportRowPreview {
   side: string;
   type: string;
   errors: string[];
+  /** Avisos que não impedem a importação (ex.: criança sem faixa etária). */
+  warnings: string[];
   /** O convite já existe no painel (a linha será ignorada). */
   duplicate: boolean;
 }
@@ -123,6 +126,9 @@ export interface ImportPreview {
   rows: ImportRowPreview[];
   invitations: ImportInvitationPreview[];
   errorCount: number;
+  /** Total de avisos das linhas (`rows[].warnings`); não impedem a importação. */
+  rowWarningCount: number;
+  /** Avisos gerais do arquivo (coluna ignorada, convite que já existe...). */
   warnings: string[];
   toCreate: { invitations: number; guests: number };
   duplicates: { invitations: number; guests: number };
@@ -149,5 +155,7 @@ export interface GuestList {
   rows: string[][];
   /** Totais (ex.: "Adultos" → "82"). */
   summary: { label: string; value: string }[];
+  /** Aviso para quem organiza (fica fora da impressão), ex.: crianças sem faixa etária. */
+  warning?: string;
   generatedAt: string;
 }

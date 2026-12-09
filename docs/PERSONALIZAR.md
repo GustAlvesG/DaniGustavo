@@ -218,9 +218,11 @@ na tela inicial.
 ### Criar convites e enviar os links
 
 1. **Convites → Novo convite**. Preencha o nome do convite (como aparece para o convidado, ex.:
-   "Família Silva"), o lado (Dani ou Gustavo), o máximo de pessoas e o telefone com DDD.
+   "Família Silva"), o lado (Dani, Gustavo ou "Sem lado"; é opcional), o máximo de pessoas e o
+   telefone com DDD.
 2. Adicione cada pessoa em **+ Adicionar convidado** (marque "Criança" e a faixa etária quando
-   for o caso). Marque "Pode levar acompanhante" se o convite aceita +1: o convidado digita o
+   for o caso; a faixa pode ficar para depois: o convite e a lista do buffet avisam enquanto
+   faltar). Marque "Pode levar acompanhante" se o convite aceita +1: o convidado digita o
    nome ao confirmar.
 3. Salve. Na página do convite:
    - **Enviar no WhatsApp** abre a conversa (com o telefone do convite, se houver) já com a
@@ -239,8 +241,9 @@ na tela inicial.
 - **Exportar confirmados (CSV)** (em Convites) baixa a planilha de todas as pessoas confirmadas.
 - **Listas: buffet, cerimonial e portaria** (em Convites; "Baixar lista do buffet" no Início):
   cada aba mostra os confirmados com totais, com **Baixar CSV** (abre no Excel) e **Imprimir ou
-  salvar PDF**. Buffet: adulto/criança, faixa etária e restrição alimentar. Cerimonial: por
-  convite, com lado, acompanhante, restrição e telefone. Portaria: nomes em ordem alfabética com
+  salvar PDF**. Buffet: adulto/criança, faixa etária ("Não informada" quando falta, com total e
+  aviso na tela) e restrição alimentar. Cerimonial: por convite, com lado (vazio e total "Sem
+  lado" quando o convite não tem), acompanhante, restrição e telefone. Portaria: nomes em ordem alfabética com
   uma caixinha "Chegou", **sem** restrições nem telefone. Restrição alimentar é dado de saúde:
   repasse só ao buffet (e ao cerimonial, que combina o serviço).
 
@@ -248,17 +251,17 @@ na tela inicial.
 
 1. **Convites → Importar planilha**. Baixe o **modelo** (XLSX ou CSV) ou use o exemplo
    `docs/exemplos/convidados-exemplo.csv` (50 convidados fictícios em 22 convites; também em
-   `.xlsx`).
+   `.xlsx`; inclui um convite sem lado e uma criança sem faixa etária, para ver o aviso).
 2. Uma linha por pessoa. Colunas (a primeira linha tem os nomes; maiúsculas e acentos não
    importam):
 
    | Coluna                | Obrigatória | O que preencher                                                                      |
    | --------------------- | ----------- | ------------------------------------------------------------------------------------ |
    | `convite`             | sim         | Nome do convite (ex.: Família Silva). Linhas com o mesmo convite viram um convite só |
-   | `lado`                | sim         | Dani ou Gustavo                                                                      |
+   | `lado`                | não         | Dani ou Gustavo; vazio (ou sem a coluna) = sem lado, dá para escolher depois         |
    | `nome`                | sim         | Nome da pessoa                                                                       |
    | `tipo`                | não         | adulto ou criança (vazio = adulto)                                                   |
-   | `faixa_etaria`        | só criança  | 0-2, 3-7 ou 8-12                                                                     |
+   | `faixa_etaria`        | não         | Só criança: 0-2, 3-7 ou 8-12. Vazio importa com aviso (complete depois no convite)   |
    | `telefone`            | não         | Com DDD; o primeiro do convite vira o WhatsApp do convite                            |
    | `email`               | não         | O primeiro do convite recebe a confirmação da resposta                               |
    | `acompanhante`        | não         | sim ou não; basta marcar em uma linha do convite                                     |
@@ -267,7 +270,8 @@ na tela inicial.
 
 3. Escolha o arquivo: a **prévia** mostra cada linha como "Pronto", "Já existe" ou com os erros
    em português (ex.: "Lado “Noiva” não reconhecido"). Corrija na planilha e escolha de novo;
-   nada é gravado até **Importar N convites**.
+   nada é gravado até **Importar N convites**. **Avisos** (em amarelo, "Pronto, com aviso"), como
+   criança sem faixa etária, não impedem a importação: dá para importar e completar depois.
 4. Reimportar o mesmo arquivo não duplica: convite com o mesmo nome de um que já está no painel
    é ignorado (com aviso). Pessoa com o mesmo nome em outro convite gera só um aviso.
 5. Formatos: `.xlsx` (Excel, Google Planilhas → Fazer download → .xlsx) ou `.csv` (vírgula ou

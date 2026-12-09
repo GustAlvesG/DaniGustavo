@@ -62,7 +62,14 @@ export const AdminInvitationInput = z
       .trim()
       .min(2, { error: "Nome do convite: informe pelo menos 2 letras." })
       .max(191, { error: "Nome do convite: use até 191 caracteres." }),
-    side: z.enum(SIDE_VALUES, { error: "Escolha o lado: Dani ou Gustavo." }),
+    /** Opcional: vazio ou ausente = sem lado. */
+    side: z.preprocess(
+      blankToNull,
+      z
+        .enum(SIDE_VALUES, { error: "Lado: escolha Dani, Gustavo ou deixe sem lado." })
+        .nullable()
+        .default(null),
+    ),
     maxGuests: z
       .number({ error: "Máximo de pessoas: informe um número." })
       .int()
@@ -112,7 +119,8 @@ export interface AdminInvitation {
   id: number;
   token: string;
   label: string;
-  side: (typeof SIDE_VALUES)[number];
+  /** null = sem lado. */
+  side: (typeof SIDE_VALUES)[number] | null;
   maxGuests: number;
   allowPlusOne: boolean;
   contactEmail: string | null;

@@ -80,15 +80,25 @@ test("importar 50 convidados → buffet → QR para impressão", async ({ page }
   });
   await expect(page.getByText("2 linhas precisam de correção.")).toBeVisible();
   await expect(
-    page.getByText("Lado “Noiva” não reconhecido: use Dani ou Gustavo.", { exact: false }),
+    page.getByText("Lado “Noiva” não reconhecido: use Dani, Gustavo ou deixe vazio.", {
+      exact: false,
+    }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Importar", exact: true })).toBeDisabled();
   await shot(page, "importar-previa-erros");
 
-  // CSV de exemplo: 22 convites, 50 pessoas
+  // CSV de exemplo: 22 convites, 50 pessoas; um convite sem lado e uma criança sem faixa
+  // etária: só aviso, o botão de importar continua liberado.
   await page.locator('input[type="file"]').setInputFiles(exemplo);
   const importButton = page.getByRole("button", { name: "Importar 22 convites (50 pessoas)" });
   await expect(importButton).toBeEnabled();
+  await expect(page.getByText("1 linha tem aviso.")).toBeVisible();
+  await expect(
+    page.getByText("Criança sem faixa etária. Dá para completar depois no convite.", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Sem lado", exact: true })).toBeVisible();
   await shot(page, "importar-previa-ok");
   await importButton.click();
   await expect(page.getByRole("heading", { name: "Importação concluída" })).toBeVisible();

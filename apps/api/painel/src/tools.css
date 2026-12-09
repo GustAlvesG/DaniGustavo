@@ -25,6 +25,21 @@
 .alert--info {
   margin-top: 0;
 }
+.alert--warn {
+  background: var(--aviso-fundo);
+  color: var(--aviso);
+  border: 1px solid #ecd29a;
+}
+.alert--warn ul {
+  display: grid;
+  gap: 4px;
+}
+.tone-warn {
+  color: var(--aviso) !important;
+}
+.row-warn td {
+  background: #fffaf0;
+}
 .tone-error {
   color: var(--erro) !important;
 }

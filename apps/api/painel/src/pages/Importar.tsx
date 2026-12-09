@@ -63,6 +63,8 @@ export function Importar() {
   }
 
   const withErrors = preview?.rows.filter((r) => r.errors.length > 0) ?? [];
+  // Avisos não bloqueiam: linhas de convites já existentes são ignoradas, então não entram.
+  const withWarnings = preview?.rows.filter((r) => r.warnings.length > 0 && !r.duplicate) ?? [];
   const canImport =
     !!preview && !preview.fileError && preview.errorCount === 0 && preview.toCreate.invitations > 0;
 
@@ -163,6 +165,12 @@ export function Importar() {
                     {preview.errorCount}
                   </dd>
                 </div>
+                <div>
+                  <dt>Avisos</dt>
+                  <dd className={withWarnings.length ? "tone-warn" : undefined}>
+                    {withWarnings.length}
+                  </dd>
+                </div>
               </dl>
               {preview.errorCount > 0 && (
                 <div className="alert alert--error stack" role="alert">
@@ -177,6 +185,24 @@ export function Importar() {
                       <li key={r.line}>
                         <strong>Linha {r.line}</strong>
                         {r.name ? ` (${r.name})` : ""}: {r.errors.join(" ")}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {withWarnings.length > 0 && (
+                <div className="alert alert--warn stack" role="status">
+                  <p>
+                    <strong>
+                      {plural(withWarnings.length, "linha tem aviso", "linhas têm aviso")}.
+                    </strong>{" "}
+                    Não impede a importação: dá para importar assim e completar depois no convite.
+                  </p>
+                  <ul className="plain">
+                    {withWarnings.map((r) => (
+                      <li key={r.line}>
+                        <strong>Linha {r.line}</strong>
+                        {r.name ? ` (${r.name})` : ""}: {r.warnings.join(" ")}
                       </li>
                     ))}
                   </ul>
@@ -205,7 +231,16 @@ export function Importar() {
                   </thead>
                   <tbody>
                     {preview.rows.map((r) => (
-                      <tr key={r.line} className={r.errors.length ? "row-error" : undefined}>
+                      <tr
+                        key={r.line}
+                        className={
+                          r.errors.length
+                            ? "row-error"
+                            : r.warnings.length && !r.duplicate
+                              ? "row-warn"
+                              : undefined
+                        }
+                      >
                         <td>
                           <span className="muted small">Linha </span>
                           {r.line}
@@ -215,13 +250,15 @@ export function Importar() {
                             <Badge tone="error">{plural(r.errors.length, "erro", "erros")}</Badge>
                           ) : r.duplicate ? (
                             <Badge tone="muted">Já existe</Badge>
+                          ) : r.warnings.length ? (
+                            <Badge tone="warn">Pronto, com aviso</Badge>
                           ) : (
                             <Badge tone="ok">Pronto</Badge>
                           )}
                         </td>
                         <td>{r.invitation || "—"}</td>
                         <td>{r.name || "—"}</td>
-                        <td>{r.side || "—"}</td>
+                        <td>{r.side || <span className="muted">Sem lado</span>}</td>
                         <td>{r.type}</td>
                       </tr>
                     ))}

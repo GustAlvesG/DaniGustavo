@@ -16,7 +16,7 @@ Família Cardoso;Gustavo;Patrícia Cardoso;adulto;;(21) 98722-3003;patricia.card
 Família Cardoso;Gustavo;Eduardo Cardoso;adulto;;;;;;
 Família Cardoso;Gustavo;Miguel Cardoso;criança;8-12;;;;;
 Família Cardoso;Gustavo;Laura Cardoso;criança;3-7;;;;;
-Família Cardoso;Gustavo;Davi Cardoso;criança;0-2;;;;;
+Família Cardoso;Gustavo;Davi Cardoso;criança;;;;;;
 Bianca Lopes;Dani;Bianca Lopes;adulto;;(24) 99811-2005;bianca.lopes@exemplo.com;sim;;Vegana
 Padrinhos Renata e Igor;Dani;Renata Vasconcelos;adulto;;(24) 99811-2006;renata.v@exemplo.com;não;;
 Padrinhos Renata e Igor;Dani;Igor Vasconcelos;adulto;;;;;;Alergia a camarão
@@ -48,4 +48,4 @@ Nathália e Caio Freitas;Dani;Caio Freitas;adulto;;;;;;
 Família Pires;Gustavo;Juliana Pires;adulto;;(21) 98722-3010;juliana.pires@exemplo.com;não;4;
 Família Pires;Gustavo;André Pires;adulto;;;;;4;
 Família Pires;Gustavo;Heitor Pires;criança;8-12;;;;4;Alergia a ovo
-Rita Calado;Dani;Rita Calado;adulto;;(24) 99811-2012;rita.calado@exemplo.com;não;;
+Rita Calado;;Rita Calado;adulto;;(24) 99811-2012;rita.calado@exemplo.com;não;;

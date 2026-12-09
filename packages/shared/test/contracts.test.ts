@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, ERROR_CODES, LookupRequest, RsvpRequest, SiteContent } from "../src/index.ts";
+import {
+  AdminInvitationInput,
+  ApiError,
+  ERROR_CODES,
+  Invitation,
+  LookupRequest,
+  RsvpRequest,
+  SiteContent,
+} from "../src/index.ts";
 
 describe("RsvpRequest", () => {
   it("aceita resposta mínima e normaliza campos vazios", () => {
@@ -42,5 +50,47 @@ describe("LookupRequest e ApiError", () => {
 describe("SiteContent", () => {
   it("recusa conteúdo incompleto", () => {
     expect(SiteContent.safeParse({ couple: { names: "A", monogram: "A" } }).success).toBe(false);
+  });
+});
+
+describe("lado opcional", () => {
+  const convite = {
+    label: "Família Sem Lado",
+    maxGuests: 2,
+    guests: [{ name: "Téo Prado", isChild: true }],
+  };
+
+  it("AdminInvitationInput: sem lado, vazio ou null vira null; lado desconhecido é recusado", () => {
+    expect(AdminInvitationInput.parse(convite).side).toBeNull();
+    expect(AdminInvitationInput.parse({ ...convite, side: "" }).side).toBeNull();
+    expect(AdminInvitationInput.parse({ ...convite, side: null }).side).toBeNull();
+    expect(AdminInvitationInput.parse({ ...convite, side: "gustavo" }).side).toBe("gustavo");
+    expect(AdminInvitationInput.safeParse({ ...convite, side: "noiva" }).success).toBe(false);
+    // Criança sem faixa etária é aceita.
+    expect(AdminInvitationInput.parse(convite).guests[0]).toMatchObject({ ageRange: null });
+  });
+
+  it("Invitation (RSVP público) aceita convite sem lado", () => {
+    const inv = Invitation.parse({
+      label: "Família Sem Lado",
+      side: null,
+      maxGuests: 1,
+      allowPlusOne: false,
+      guests: [
+        {
+          id: 1,
+          name: "Téo Prado",
+          isChild: true,
+          ageRange: null,
+          isPlusOne: false,
+          rsvpStatus: "pending",
+          dietaryNotes: null,
+        },
+      ],
+      contact: { email: null, phone: null },
+      deadline: "2027-03-10T23:59:59-03:00",
+      isClosed: false,
+    });
+    expect(inv.side).toBeNull();
   });
 });

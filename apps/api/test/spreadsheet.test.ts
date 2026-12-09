@@ -97,6 +97,11 @@ describe("planImport", () => {
       expect(p.fileError).toBeNull();
       expect(p.errorCount).toBe(0);
       expect(p.toCreate).toEqual({ invitations: 22, guests: 50 });
+      // O exemplo traz um convite sem lado e uma criança sem faixa etária (só aviso).
+      expect(p.rowWarningCount).toBe(1);
+      expect(p.invitations.filter((i) => i.side === null).map((i) => i.label)).toEqual([
+        "Rita Calado",
+      ]);
     }
   });
 
@@ -136,11 +141,10 @@ describe("planImport", () => {
     expect(preview.toCreate.invitations).toBe(0);
     const errs = (line: number) => preview.rows.find((r) => r.line === line)!.errors;
     expect(errs(2)).toContain("Falta o nome do convite (coluna convite).");
-    expect(errs(3)).toContain("Lado “Noiva” não reconhecido: use Dani ou Gustavo.");
+    expect(errs(3)).toContain("Lado “Noiva” não reconhecido: use Dani, Gustavo ou deixe vazio.");
     expect(errs(4)).toEqual(
       expect.arrayContaining([
         "Nome do convidado: informe pelo menos 2 letras.",
-        "Criança precisa da faixa etária: 0-2, 3-7 ou 8-12.",
         "Telefone “12” incompleto: informe com DDD.",
         "E-mail “email-ruim” inválido.",
         "Acompanhante “talvez”: use sim ou não.",
@@ -153,12 +157,51 @@ describe("planImport", () => {
         "“Ana” aparece duas vezes no convite “Família X” (linha 3).",
       ]),
     );
+    expect(preview.rows.find((r) => r.line === 4)!.warnings).toEqual([
+      "Criança sem faixa etária. Dá para completar depois no convite.",
+    ]);
     expect(errs(7)).toEqual(
       expect.arrayContaining([
         "O convite “Família Y” está com lados diferentes (veja a linha 6).",
         "O convite “Família Y” tem 2 convidados, mas o máximo de pessoas é 1.",
       ]),
     );
+  });
+
+  it("lado vazio e criança sem faixa etária importam (a criança com aviso)", () => {
+    const { preview, create } = plan(
+      `${HEADER}\nFamília Souza;;Rui Souza;adulto;;;;;;\n` +
+        "Família Souza;;Alice Souza;criança;;;;;;\n" +
+        "Família Lima;Gustavo;Caio Lima;;;;;;;\n",
+    );
+    expect(preview.errorCount).toBe(0);
+    expect(preview.toCreate).toEqual({ invitations: 2, guests: 3 });
+    expect(preview.rowWarningCount).toBe(1);
+    const row = (line: number) => preview.rows.find((r) => r.line === line)!;
+    expect(row(3).warnings).toEqual([
+      "Criança sem faixa etária. Dá para completar depois no convite.",
+    ]);
+    expect(row(2).warnings).toEqual([]);
+    expect(row(2).side).toBe("");
+    expect(row(4).side).toBe("Gustavo");
+    expect(create[0]!.input).toMatchObject({ label: "Família Souza", side: null });
+    expect(create[0]!.input.guests[1]).toMatchObject({ isChild: true, ageRange: null });
+    expect(create[1]!.input.side).toBe("gustavo");
+  });
+
+  it("planilha sem a coluna lado também importa", () => {
+    const { preview, create } = plan("convite;nome;tipo\nVó Lourdes;Lourdes Prado;adulto\n");
+    expect(preview.fileError).toBeNull();
+    expect(preview.errorCount).toBe(0);
+    expect(create[0]!.input.side).toBeNull();
+  });
+
+  it("um convite com uma linha com lado e outra sem fica com o lado informado", () => {
+    const { preview, create } = plan(
+      `${HEADER}\nFamília Prado;;Ana Prado;;;;;;;\nFamília Prado;Dani;Bia Prado;;;;;;;\n`,
+    );
+    expect(preview.errorCount).toBe(0);
+    expect(create[0]!.input.side).toBe("dani");
   });
 
   it("colunas obrigatórias, cabeçalhos alternativos e colunas desconhecidas", () => {

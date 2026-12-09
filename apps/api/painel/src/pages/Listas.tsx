@@ -62,6 +62,11 @@ export function Listas({ kind: raw }: { kind: string }) {
       </div>
 
       {error && <ErrorBox message={error} onRetry={reload} />}
+      {list?.warning && (
+        <p className="alert alert--warn no-print" role="status">
+          {list.warning}
+        </p>
+      )}
       {loading && !list ? (
         <Loading />
       ) : list ? (

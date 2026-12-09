@@ -35,6 +35,7 @@ const GUEST_STATUS_LABEL: Record<RsvpStatus, string> = {
   declined: "Não vai",
 };
 const SIDE_LABEL = { dani: "Dani", gustavo: "Gustavo" } as const;
+const sideText = (side: AdminInvitation["side"]) => (side ? SIDE_LABEL[side] : "Sem lado");
 const AGE_OPTIONS: { value: AgeRange; label: string }[] = [
   { value: "0-2", label: "0 a 2 anos" },
   { value: "3-7", label: "3 a 7 anos" },
@@ -119,7 +120,7 @@ export function Convites() {
                 <a className="row__main" href={`#/convites/${inv.id}`}>
                   <span className="row__title">{inv.label}</span>
                   <span className="row__meta">
-                    {SIDE_LABEL[inv.side]} · {plural(inv.guests.length, "pessoa", "pessoas")}
+                    {sideText(inv.side)} · {plural(inv.guests.length, "pessoa", "pessoas")}
                     {inv.status === "confirmed" && ` · ${going} vão`}
                     {inv.sentAt ? " · enviado" : " · não enviado"}
                   </span>
@@ -161,6 +162,7 @@ export function ConviteDetalhe({ id }: { id: number }) {
   if (error || !data)
     return <ErrorBox message={error ?? "Convite não encontrado."} onRetry={reload} />;
   const { invitation: inv, responses } = data;
+  const kidsNoAge = inv.guests.filter((g) => g.isChild && !g.ageRange);
 
   const markSent = () => {
     void send("POST", `/invitations/${inv.id}/sent`).then(() =>
@@ -212,7 +214,8 @@ export function ConviteDetalhe({ id }: { id: number }) {
         title={inv.label}
         subtitle={
           <>
-            Lado {SIDE_LABEL[inv.side]} · até {plural(inv.maxGuests, "pessoa", "pessoas")}
+            {inv.side ? `Lado ${SIDE_LABEL[inv.side]}` : "Sem lado"} · até{" "}
+            {plural(inv.maxGuests, "pessoa", "pessoas")}
             {inv.allowPlusOne && " · aceita acompanhante"}
           </>
         }
@@ -289,6 +292,19 @@ export function ConviteDetalhe({ id }: { id: number }) {
 
       <section className="card" aria-labelledby="c-conv">
         <h2 id="c-conv">Convidados</h2>
+        {kidsNoAge.length > 0 && (
+          <p className="alert alert--warn" role="status">
+            <span>
+              {kidsNoAge.length === 1
+                ? `${kidsNoAge[0]!.name} está sem faixa etária.`
+                : `${kidsNoAge.length} crianças estão sem faixa etária.`}{" "}
+              O buffet usa essa informação: complete quando souber.
+            </span>
+            <a className="button button--ghost button--small" href={`#/convites/${inv.id}/editar`}>
+              Completar
+            </a>
+          </p>
+        )}
         <div className="table-wrap">
           <table className="table">
             <thead>
@@ -310,9 +326,17 @@ export function ConviteDetalhe({ id }: { id: number }) {
                     <Badge tone={g.rsvpStatus}>{GUEST_STATUS_LABEL[g.rsvpStatus]}</Badge>
                   </td>
                   <td>
-                    {g.isChild
-                      ? `Criança${g.ageRange ? `, ${AGE_OPTIONS.find((a) => a.value === g.ageRange)?.label}` : ""}`
-                      : "Adulto"}
+                    {g.isChild ? (
+                      g.ageRange ? (
+                        `Criança, ${AGE_OPTIONS.find((a) => a.value === g.ageRange)?.label}`
+                      ) : (
+                        <>
+                          Criança <Badge tone="warn">sem faixa etária</Badge>
+                        </>
+                      )
+                    ) : (
+                      "Adulto"
+                    )}
                   </td>
                   <td>{g.dietaryNotes ? `Restrição: ${g.dietaryNotes}` : ""}</td>
                 </tr>
@@ -419,7 +443,7 @@ export function ConviteForm({ id }: { id?: number }) {
     [id],
   );
   const [label, setLabel] = useState("");
-  const [side, setSide] = useState<"dani" | "gustavo">("dani");
+  const [side, setSide] = useState<"" | "dani" | "gustavo">("");
   const [maxGuests, setMaxGuests] = useState("2");
   const [allowPlusOne, setAllowPlusOne] = useState(false);
   const [contactEmail, setContactEmail] = useState("");
@@ -432,7 +456,7 @@ export function ConviteForm({ id }: { id?: number }) {
   useEffect(() => {
     if (!inv) return;
     setLabel(inv.label);
-    setSide(inv.side);
+    setSide(inv.side ?? "");
     setMaxGuests(String(inv.maxGuests));
     setAllowPlusOne(inv.allowPlusOne);
     setContactEmail(inv.contactEmail ?? "");
@@ -459,7 +483,7 @@ export function ConviteForm({ id }: { id?: number }) {
   const payload = useMemo(
     () => ({
       label,
-      side,
+      side: side || null,
       maxGuests: Number(maxGuests),
       allowPlusOne,
       contactEmail,
@@ -525,8 +549,9 @@ export function ConviteForm({ id }: { id?: number }) {
             maxLength={191}
           />
         </Field>
-        <Field label="Lado">
-          <select value={side} onChange={(e) => setSide(e.target.value as "dani" | "gustavo")}>
+        <Field label="Lado" hint="Opcional.">
+          <select value={side} onChange={(e) => setSide(e.target.value as typeof side)}>
+            <option value="">Sem lado</option>
             <option value="dani">Dani</option>
             <option value="gustavo">Gustavo</option>
           </select>
@@ -599,7 +624,14 @@ export function ConviteForm({ id }: { id?: number }) {
                 Criança
               </label>
               {g.isChild && (
-                <Field label="Faixa etária">
+                <Field
+                  label="Faixa etária"
+                  hint={
+                    g.ageRange
+                      ? undefined
+                      : "Dá para salvar sem, mas o buffet precisa dela: complete quando souber."
+                  }
+                >
                   <select
                     value={g.ageRange}
                     onChange={(e) => update(g.key, { ageRange: e.target.value as AgeRange })}

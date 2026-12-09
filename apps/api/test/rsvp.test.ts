@@ -43,13 +43,14 @@ async function makeInvitation(
     maxGuests?: number;
     allowPlusOne?: boolean;
     contactEmail?: string;
+    side?: "dani" | "gustavo" | null;
   },
 ) {
   const token = newPublicId();
   const [res] = await database.insert(invitations).values({
     token,
     label: opts.label,
-    side: "dani",
+    side: opts.side === undefined ? "dani" : opts.side,
     maxGuests: opts.maxGuests ?? opts.names.length,
     allowPlusOne: opts.allowPlusOne ?? false,
     contactEmail: opts.contactEmail ?? null,
@@ -114,6 +115,28 @@ describe("GET /api/invitations/{token}", () => {
     expect(body?.isClosed).toBe(false);
     expect(body?.contact.email).toBe("zelia@exemplo.com");
     expect(JSON.stringify(body)).not.toContain(quintanilha);
+  });
+
+  it("convite sem lado e criança sem faixa etária abrem e confirmam normalmente", async () => {
+    const token = await makeInvitation(db, {
+      label: "Família Sem Lado",
+      names: [{ name: "Nina Sem Lado" }, { name: "Téo Sem Lado", isChild: true }],
+      side: null,
+    });
+    const { res, body } = await getInvitation(token);
+    expect(res.status).toBe(200);
+    expect(body?.side).toBeNull();
+    expect(body?.guests[1]).toMatchObject({ isChild: true, ageRange: null });
+    const [nina, teo] = body!.guests;
+    const ok = await put(token, {
+      guests: [
+        { id: nina!.id, attending: true },
+        { id: teo!.id, attending: true },
+      ],
+    });
+    expect(ok.status).toBe(200);
+    const confirmed = RsvpResponse.parse(await ok.json()).invitation;
+    expect(confirmed.guests.map((g) => g.rsvpStatus)).toEqual(["confirmed", "confirmed"]);
   });
 
   it("responde 404 no formato ApiError para token desconhecido", async () => {

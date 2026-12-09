@@ -15,7 +15,8 @@ import { readSpreadsheet, SpreadsheetError } from "./spreadsheet.ts";
  * Importação de convidados: lê a planilha, valida linha a linha (mensagens em pt-BR),
  * agrupa por convite e marca como duplicado o convite cujo nome já existe no painel
  * (reimportar o mesmo arquivo não duplica nada). A prévia e a confirmação usam a mesma
- * função; a confirmação só grava se não houver erro.
+ * função; a confirmação só grava se não houver erro. Avisos (ex.: criança sem faixa etária)
+ * aparecem na prévia, mas não impedem a importação.
  */
 
 /** Compara sem acento, maiúsculas, espaços e pontuação. */
@@ -63,6 +64,7 @@ interface ParsedRow {
   maxGuests: number | null;
   dietaryNotes: string | null;
   errors: string[];
+  warnings: string[];
   raw: { side: string; type: string };
 }
 
@@ -70,6 +72,7 @@ const q = (s: string) => `“${s}”`;
 
 function parseRow(line: number, get: (k: ColumnKey) => string): ParsedRow {
   const errors: string[] = [];
+  const warnings: string[] = [];
   const invitation = get("convite").replace(/\s+/g, " ");
   const name = get("nome").replace(/\s+/g, " ");
   const sideRaw = get("lado");
@@ -85,8 +88,10 @@ function parseRow(line: number, get: (k: ColumnKey) => string): ParsedRow {
 
   const sideKey = foldKey(sideRaw);
   const side = sideKey === "dani" ? "dani" : sideKey === "gustavo" ? "gustavo" : null;
-  if (!sideRaw) errors.push("Falta o lado (coluna lado): use Dani ou Gustavo.");
-  else if (!side) errors.push(`Lado ${q(sideRaw)} não reconhecido: use Dani ou Gustavo.`);
+  // Lado é opcional: vazio = sem lado. Só um valor desconhecido é erro.
+  if (sideRaw && !side) {
+    errors.push(`Lado ${q(sideRaw)} não reconhecido: use Dani, Gustavo ou deixe vazio.`);
+  }
 
   const typeKey = foldKey(typeRaw);
   let isChild = false;
@@ -101,7 +106,8 @@ function parseRow(line: number, get: (k: ColumnKey) => string): ParsedRow {
   if (age === "invalid") {
     errors.push(`Faixa etária ${q(ageRaw)} não reconhecida: use 0-2, 3-7 ou 8-12.`);
   } else if (isChild && !age) {
-    errors.push("Criança precisa da faixa etária: 0-2, 3-7 ou 8-12.");
+    // Importa assim mesmo; o painel avisa para completar depois.
+    warnings.push("Criança sem faixa etária. Dá para completar depois no convite.");
   } else if (!isChild && age) {
     errors.push("Faixa etária só vale para criança: marque o tipo como criança ou apague a faixa.");
   } else ageRange = age;
@@ -151,6 +157,7 @@ function parseRow(line: number, get: (k: ColumnKey) => string): ParsedRow {
     maxGuests,
     dietaryNotes,
     errors,
+    warnings,
     raw: { side: sideRaw, type: typeRaw },
   };
 }
@@ -169,6 +176,7 @@ function emptyPreview(fileName: string, format: "csv" | "xlsx", fileError: strin
     rows: [],
     invitations: [],
     errorCount: 1,
+    rowWarningCount: 0,
     warnings: [],
     toCreate: { invitations: 0, guests: 0 },
     duplicates: { invitations: 0, guests: 0 },
@@ -292,7 +300,7 @@ export function planImport(
 
     const preview: ImportInvitationPreview = {
       label,
-      side: side ?? "dani",
+      side,
       maxGuests,
       allowPlusOne,
       contactPhone: list.find((r) => r.phone)?.phone ?? null,
@@ -337,16 +345,18 @@ export function planImport(
     line: r.line,
     invitation: r.invitation,
     name: r.name,
-    side: r.raw.side,
+    side: r.side === "dani" ? "Dani" : r.side === "gustavo" ? "Gustavo" : r.raw.side,
     type: r.isChild
       ? `Criança${r.ageRange ? ` (${r.ageRange})` : ""}`
       : ["", "adulto", "a"].includes(foldKey(r.raw.type))
         ? "Adulto"
         : r.raw.type,
     errors: r.errors,
+    warnings: r.warnings,
     duplicate: duplicateKeys.has(foldName(r.invitation)),
   }));
   const errorCount = rowsOut.reduce((n, r) => n + r.errors.length, 0);
+  const rowWarningCount = rowsOut.reduce((n, r) => n + r.warnings.length, 0);
   const dupInvs = invitationsOut.filter((i) => i.duplicate);
 
   return {
@@ -357,6 +367,7 @@ export function planImport(
       rows: rowsOut,
       invitations: invitationsOut,
       errorCount,
+      rowWarningCount,
       warnings,
       toCreate:
         errorCount > 0

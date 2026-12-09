@@ -17,6 +17,10 @@ export const isGuestListKind = (k: string): k is GuestListKind =>
 
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base" });
 
+/** Lado do convite para as listas; vazio quando o convite não tem lado. */
+const sideLabel = (side: "dani" | "gustavo" | null) =>
+  side === "dani" ? "Dani" : side === "gustavo" ? "Gustavo" : "";
+
 export async function buildGuestList(
   db: Database,
   kind: GuestListKind,
@@ -40,9 +44,11 @@ export async function buildGuestList(
     .orderBy(asc(invitations.label), asc(guests.isPlusOne), asc(guests.id));
 
   const type = (g: (typeof rows)[number]) => (g.isChild ? "Criança" : "Adulto");
-  const age = (g: (typeof rows)[number]) => (g.ageRange ? (AGE_LABEL[g.ageRange] ?? "") : "");
+  const age = (g: (typeof rows)[number]) =>
+    g.ageRange ? (AGE_LABEL[g.ageRange] ?? "") : g.isChild ? "Não informada" : "";
   const adults = rows.filter((g) => !g.isChild).length;
   const kids = (r: string) => rows.filter((g) => g.isChild && g.ageRange === r).length;
+  const kidsNoAge = rows.filter((g) => g.isChild && !g.ageRange).length;
   const generatedAt = now.toISOString();
 
   if (kind === "buffet") {
@@ -58,8 +64,18 @@ export async function buildGuestList(
         { label: "Crianças 0 a 2", value: String(kids("0-2")) },
         { label: "Crianças 3 a 7", value: String(kids("3-7")) },
         { label: "Crianças 8 a 12", value: String(kids("8-12")) },
+        // Só aparece quando há criança sem faixa: o buffet precisa saber que falta conferir.
+        ...(kidsNoAge > 0
+          ? [{ label: "Crianças sem faixa etária", value: String(kidsNoAge) }]
+          : []),
         { label: "Com restrição", value: String(rows.filter((g) => g.dietaryNotes).length) },
       ],
+      ...(kidsNoAge > 0 && {
+        warning:
+          kidsNoAge === 1
+            ? "1 criança confirmada está sem faixa etária. Complete no convite para o buffet saber o cardápio infantil."
+            : `${kidsNoAge} crianças confirmadas estão sem faixa etária. Complete nos convites para o buffet saber o cardápio infantil.`,
+      }),
       generatedAt,
     };
   }
@@ -82,7 +98,7 @@ export async function buildGuestList(
       ],
       rows: rows.map((g) => [
         g.label,
-        g.side === "dani" ? "Dani" : "Gustavo",
+        sideLabel(g.side),
         g.name,
         type(g),
         age(g),
@@ -95,6 +111,9 @@ export async function buildGuestList(
         { label: "Pessoas", value: String(rows.length) },
         { label: "Lado Dani", value: String(rows.filter((g) => g.side === "dani").length) },
         { label: "Lado Gustavo", value: String(rows.filter((g) => g.side === "gustavo").length) },
+        ...(rows.some((g) => !g.side)
+          ? [{ label: "Sem lado", value: String(rows.filter((g) => !g.side).length) }]
+          : []),
         { label: "Crianças", value: String(rows.length - adults) },
       ],
       generatedAt,

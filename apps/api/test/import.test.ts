@@ -22,7 +22,9 @@ const CSV =
   `\uFEFF${HEADER}\r\n` +
   `Família Import ${run};Dani;Ana Import ${run};adulto;;(24) 99999-0001;ana@exemplo.com;sim;;Alergia a camarão\r\n` +
   `Família Import ${run};Dani;Lia Import ${run};criança;3-7;;;;;\r\n` +
-  `Amigo Import ${run};Gustavo;Rui Import ${run};;;;;;;Vegetariano\r\n`;
+  `Amigo Import ${run};Gustavo;Rui Import ${run};;;;;;;Vegetariano\r\n` +
+  // Sem lado e criança sem faixa etária: importa, com aviso na prévia.
+  `Sem Lado Import ${run};;Téo Import ${run};criança;;;;;;\r\n`;
 
 const upload = (path: string, body: string | Uint8Array, name = "convidados.csv") => {
   const form = new FormData();
@@ -102,7 +104,9 @@ describe("importação", () => {
     expect(prev.status).toBe(200);
     const { preview } = (await prev.json()) as { preview: ImportPreview };
     expect(preview.errorCount).toBe(1);
-    expect(preview.rows[0]!.errors).toEqual(["Lado “Noiva” não reconhecido: use Dani ou Gustavo."]);
+    expect(preview.rows[0]!.errors).toEqual([
+      "Lado “Noiva” não reconhecido: use Dani, Gustavo ou deixe vazio.",
+    ]);
     const res = await upload("", bad);
     expect(res.status).toBe(422);
     expect(((await res.json()) as { error: { message: string } }).error.message).toBe(
@@ -116,12 +120,27 @@ describe("importação", () => {
     const prev = await upload("/preview", CSV);
     const { preview } = (await prev.json()) as { preview: ImportPreview };
     expect(preview.errorCount).toBe(0);
-    expect(preview.toCreate).toEqual({ invitations: 2, guests: 3 });
+    expect(preview.toCreate).toEqual({ invitations: 3, guests: 4 });
+    expect(preview.rowWarningCount).toBe(1);
+    expect(preview.rows.find((r) => r.name === `Téo Import ${run}`)!.warnings).toEqual([
+      "Criança sem faixa etária. Dá para completar depois no convite.",
+    ]);
 
     const res = await upload("", CSV);
     expect(res.status).toBe(201);
     const { result } = (await res.json()) as { result: ImportResult };
-    expect(result.created).toEqual({ invitations: 2, guests: 3 });
+    expect(result.created).toEqual({ invitations: 3, guests: 4 });
+
+    const [semLado] = await db
+      .select()
+      .from(invitations)
+      .where(eq(invitations.label, `Sem Lado Import ${run}`));
+    expect(semLado!.side).toBeNull();
+    const [teo] = await db.select().from(guests).where(eq(guests.invitationId, semLado!.id));
+    expect(teo).toMatchObject({ isChild: true, ageRange: null });
+    const detail = await get(`/invitations/${semLado!.id}`);
+    expect(detail.status).toBe(200);
+    expect(((await detail.json()) as { invitation: { side: unknown } }).invitation.side).toBeNull();
 
     const [inv] = await db
       .select()
@@ -137,7 +156,7 @@ describe("importação", () => {
 
     const again = await upload("/preview", CSV);
     const p2 = ((await again.json()) as { preview: ImportPreview }).preview;
-    expect(p2.duplicates).toEqual({ invitations: 2, guests: 3 });
+    expect(p2.duplicates).toEqual({ invitations: 3, guests: 4 });
     expect(p2.toCreate).toEqual({ invitations: 0, guests: 0 });
     const dup = await upload("", CSV);
     expect(dup.status).toBe(422);
@@ -194,6 +213,16 @@ describe("listas", () => {
       "",
     ]);
     expect(list.summary.map((s) => s.label)).toContain("Com restrição");
+    // Criança sem faixa etária: aparece como "Não informada", com total e aviso próprios.
+    expect(list.rows).toContainEqual([
+      `Téo Import ${run}`,
+      `Sem Lado Import ${run}`,
+      "Criança",
+      "Não informada",
+      "",
+    ]);
+    expect(list.summary.map((s) => s.label)).toContain("Crianças sem faixa etária");
+    expect(list.warning).toMatch(/sem faixa etária/);
   });
 
   it("cerimonial (CSV) com restrição e telefone; portaria sem dados de saúde", async () => {
@@ -201,6 +230,11 @@ describe("listas", () => {
     expect(csv).toContain(
       `Família Import ${run};Dani;Ana Import ${run};Adulto;;;Alergia a camarão;(24) 99999-0001`,
     );
+    // Convite sem lado: coluna vazia e total "Sem lado".
+    expect(csv).toContain(`Sem Lado Import ${run};;Téo Import ${run};Criança;Não informada;`);
+    const cer = ((await (await get("/invitations/lists/cerimonial")).json()) as { list: GuestList })
+      .list;
+    expect(cer.summary.map((s) => s.label)).toContain("Sem lado");
     const portaria = await get("/invitations/lists/portaria.csv");
     expect(portaria.headers.get("content-disposition")).toContain("lista-portaria.csv");
     const text = await portaria.text();
