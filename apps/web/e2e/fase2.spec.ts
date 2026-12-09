@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import type { SiteContent } from "@casamento/shared";
+import { cerimonial } from "../src/content/cerimonial";
 import { galeria } from "../src/content/galeria";
 import { home } from "../src/content/home";
 
@@ -169,6 +170,22 @@ test("/galeria carrega as fotos do conteúdo local", async ({ page }) => {
   );
 });
 
+test("/cerimonial indica a cerimonialista, com o Instagram dela", async ({ page }) => {
+  await page.goto("/cerimonial");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    cerimonial.titulo.replace(/\*/g, ""),
+  );
+  for (const s of cerimonial.servicos.itens) {
+    await expect(page.getByRole("heading", { level: 3, name: s.titulo })).toBeVisible();
+  }
+  const insta = page.getByRole("link", { name: cerimonial.contato.botao });
+  await expect(insta).toHaveCount(2);
+  await expect(insta.first()).toHaveAttribute("href", cerimonial.contato.link);
+  await expect(insta.first()).toHaveAttribute("target", "_blank");
+  // Sem preço nenhum na página (o orçamento é privado).
+  await expect(page.locator("main")).not.toContainText("R$");
+});
+
 test("imagem Open Graph é um PNG", async ({ page, request }) => {
   await page.goto("/");
   const og = await page.locator('meta[property="og:image"]').getAttribute("content");
@@ -192,4 +209,13 @@ test("navegação: menu leva às páginas internas", async ({ page }, info) => {
   await menu.getByRole("link", { name: "Galeria" }).click();
   await expect(page).toHaveURL(/\/galeria$/);
   await expect(page.getByRole("heading", { level: 1, name: "Galeria" })).toBeVisible();
+
+  const menu2 =
+    info.project.name === "mobile"
+      ? (await page.getByRole("button", { name: "Abrir menu" }).click(),
+        page.getByRole("navigation", { name: "Menu" }))
+      : page.getByRole("navigation", { name: "Principal" });
+  await menu2.getByRole("link", { name: "Cerimonial" }).click();
+  await expect(page).toHaveURL(/\/cerimonial$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });

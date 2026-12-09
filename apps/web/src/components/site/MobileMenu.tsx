@@ -6,7 +6,7 @@ import type { NavItem } from "./nav-items";
 import styles from "./nav.module.css";
 
 /**
- * Menu do celular (até 960px): botão redondo que abre a lista sob o menu.
+ * Menu do celular e telas médias (até 1279px): botão redondo que abre a lista sob o menu.
  * Fecha ao escolher um link ou com Esc.
  */
 export function MobileMenu({ items, cta }: { items: NavItem[]; cta: NavItem }) {

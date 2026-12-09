@@ -226,9 +226,9 @@ export const seedSettings: { key: string; value: unknown; isPublic: boolean }[] 
   {
     key: "dresscode",
     value: {
-      text: "Traje passeio. Só pedimos que evite rosa e off-white.",
+      text: "Traje passeio. Só pedimos que evite branco e off-white, que são da noiva.",
       palette: [],
-      avoid: ["Rosa", "Off-white"],
+      avoid: ["Branco", "Off-white"],
     },
     isPublic: true,
   },

@@ -234,7 +234,7 @@ export const home = {
     menu: "Traje",
     rotulo: "Dress code",
     titulo: "Traje *passeio*",
-    lead: "Só pedimos que evite rosa e off-white.",
+    lead: "Só pedimos que evite branco e off-white, que são da noiva.",
     foto: {
       arquivo: "dsc065521.jpg",
       alt: "Casal em pé no topo do morro sob céu azul intenso",
@@ -319,7 +319,10 @@ export const home = {
     /** Botão de destaque no menu (leva a /confirmar). */
     cta: "Confirmar presença",
     /** Links extras, depois das seções (páginas internas). */
-    extras: [{ texto: "Galeria", link: "/galeria" }],
+    extras: [
+      { texto: "Galeria", link: "/galeria" },
+      { texto: "Cerimonial", link: "/cerimonial" },
+    ],
   },
   rodape: {
     /** Frase em itálico no rodapé. */
@@ -329,6 +332,7 @@ export const home = {
       { texto: "Lista de presentes", link: "/presentes" },
       { texto: "Mural de recados", link: "/recados" },
       { texto: "Manual dos padrinhos", link: "/padrinhos" },
+      { texto: "Nossa cerimonialista", link: "/cerimonial" },
       { texto: "Confirmar presença", link: "/confirmar" },
     ],
   },
