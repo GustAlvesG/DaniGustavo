@@ -38,7 +38,7 @@ let clock = new Date();
 const provider = createSimulatedProvider({ webhookSecret: `simulado:${TEST_WEB_KEY}` });
 const { app, db, env } = testApp(
   { mailer, notifier, provider, now: () => clock },
-  { ADMIN_EMAIL_1: "dani@exemplo.com", ADMIN_EMAIL_2: "gustavo@exemplo.com" },
+  { ADMIN_EMAIL_1: "gustavo@exemplo.com", ADMIN_EMAIL_2: "dani@exemplo.com" },
 );
 
 const run = Date.now().toString(36);

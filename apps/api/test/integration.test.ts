@@ -50,7 +50,7 @@ describe("Better Auth", () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: process.env.ADMIN_EMAIL_1 ?? "dani@exemplo.com",
+        email: process.env.ADMIN_EMAIL_1 ?? "gustavo@exemplo.com",
         password: "senha-errada-123",
       }),
     });

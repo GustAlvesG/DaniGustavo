@@ -61,8 +61,8 @@ test("menu: links para as seções e para confirmar presença", async ({ page },
   if (info.project.name === "mobile") {
     await page.getByRole("button", { name: "Abrir menu" }).click();
     const menu = page.getByRole("navigation", { name: "Menu" });
-    const link = menu.getByRole("link", { name: "Programação" });
-    await expect(link).toHaveAttribute("href", "/#programacao");
+    const link = menu.getByRole("link", { name: "Dúvidas" });
+    await expect(link).toHaveAttribute("href", "/#duvidas");
     await link.click();
     await expect(menu).toBeHidden();
   } else {
@@ -71,9 +71,9 @@ test("menu: links para as seções e para confirmar presença", async ({ page },
       "href",
       "/confirmar",
     );
-    await principal.getByRole("link", { name: "Programação" }).click();
+    await principal.getByRole("link", { name: "Dúvidas" }).click();
   }
-  await expect(page.locator("#programacao")).toBeInViewport();
+  await expect(page.locator("#duvidas")).toBeInViewport();
 });
 
 test.describe("movimento reduzido", () => {

@@ -15,7 +15,7 @@
 }
 
 .inner {
-  max-width: 1280px;
+  max-width: 1240px;
   height: var(--nav-h);
   margin: 0 auto;
   padding: 0 16px;
@@ -76,10 +76,10 @@
 
 .links a {
   display: block;
-  padding: 14px 7px;
+  padding: 14px 9px;
   font-family: var(--font-sans);
   font-size: 0.74rem;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   text-decoration: none;
   color: #fff;
@@ -107,7 +107,7 @@
   text-decoration: none;
 }
 
-/* ---------- celular e telas médias (o menu inteiro só cabe a partir de 1280px) ---------- */
+/* ---------- celular e telas médias ---------- */
 
 .menuButton {
   display: none;
@@ -156,7 +156,7 @@
   text-transform: uppercase;
 }
 
-@media (max-width: 1279px) {
+@media (max-width: 1199px) {
   .desktop {
     display: none;
   }
@@ -169,7 +169,7 @@
   }
 }
 
-@media (min-width: 1280px) {
+@media (min-width: 1200px) {
   .mobilePanel {
     display: none !important;
   }

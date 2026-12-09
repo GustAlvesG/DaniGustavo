@@ -412,4 +412,4 @@ export const seedSettings: { key: string; value: unknown; isPublic: boolean }[] 
   },
 ];
 
-export const ADMIN_NAMES = ["Dani", "Gustavo"] as const;
+export const ADMIN_NAMES = ["Gustavo", "Dani"] as const;

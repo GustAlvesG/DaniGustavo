@@ -56,7 +56,7 @@ export default async function CerimonialPage() {
           </div>
         </section>
 
-        {/* Depoimento: a foto dela num evento e o que a gente tem a dizer. */}
+        {/* Depoimento: a foto dela num evento e o que nós temos a dizer. */}
         <section className="surface-areia section-space" aria-labelledby="cerimonial-depoimento">
           <div className="page-wrap page-grid items-center gap-y-14">
             <div className="w-[min(86%,26rem)] justify-self-center pt-3 lg:col-span-5 lg:w-full">

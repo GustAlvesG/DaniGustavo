@@ -19,23 +19,23 @@ export const cerimonial = {
   /** Topo da página. */
   rotulo: "Indicação",
   titulo: "Quem cuida do *nosso dia*",
-  lead: "A Lu Solano é a cerimonialista que está cuidando do nosso casamento, e a gente não podia deixar de indicar.",
+  lead: "A Lu Solano é a cerimonialista que está cuidando do nosso casamento, e não poderíamos deixar de indicá-la!",
   /** Apresentação curta da Lu (um parágrafo por item). */
   apresentacao: [
-    "A Lu é especialista em planejamento e execução de eventos. Ela cuida de cada detalhe para que os noivos aproveitem o próprio dia sem preocupação, ao lado de uma equipe comprometida do começo ao fim.",
-    "Para ela, um casamento é mais do que um evento: é a chance de criar conexões reais, com afeto.",
+    "A Lu é especialista em planejamento e execução de eventos. Ela cuida de cada detalhe para que os noivos possam aproveitar o grande dia sem preocupações, contando com uma equipe comprometida do início ao fim.",
+    "Para ela, um casamento é muito mais do que um evento: é uma oportunidade de criar conexões reais, com carinho e afeto.",
   ],
   fotoLu: {
     arquivo: "cerimonial-lu.jpg",
-    alt: "Lu Solano sorrindo, de cabelo cacheado vermelho e blazer vinho",
-    posicao: "center 20%",
+    alt: "Lu Solano sorrindo, de braços cruzados, com camisa branca amarrada na cintura e colar dourado, diante de uma parede com cestos e leques de palha",
+    posicao: "center center",
   } satisfies Foto,
 
-  /** Por que a gente indica. TODO(conteudo): Dani e Gustavo, revisem este texto. */
+  /** Por que indicamos. */
   depoimento: {
-    rotulo: "Por que a gente indica",
+    rotulo: "Por que indicamos",
     texto:
-      "Desde a primeira conversa, a Lu entendeu o casamento que a gente sonhava e trouxe calma para cada decisão. Dá para sentir o carinho com que ela trabalha, e é muito bom saber que o nosso dia está em boas mãos. Se você está planejando o seu, fale com ela.",
+      "Desde a primeira conversa, a Lu entendeu o casamento dos nossos sonhos e trouxe tranquilidade para cada decisão. É possível sentir o carinho e a dedicação com que ela trabalha, e é muito bom saber que o nosso grande dia está em boas mãos. Se você também está planejando o seu casamento, recomendamos de coração que fale com ela!",
     assinatura: "Dani e Gustavo",
   },
   fotoEvento: {

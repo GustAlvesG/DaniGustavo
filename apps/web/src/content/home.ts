@@ -222,7 +222,6 @@ export const home = {
   // Programação: os horários vêm do banco.
   // --------------------------------------------------------------------------
   programacao: {
-    menu: "Programação",
     rotulo: "Programação",
     titulo: "O dia, *hora a hora*",
   },
@@ -231,7 +230,6 @@ export const home = {
   // Traje: cores e o que evitar vêm do banco.
   // --------------------------------------------------------------------------
   traje: {
-    menu: "Traje",
     rotulo: "Dress code",
     titulo: "Traje *passeio*",
     lead: "Só pedimos que evite branco e off-white, que são da noiva.",
@@ -269,9 +267,6 @@ export const home = {
   // os textos dessa página e do formulário estão em content/paginas.ts).
   // --------------------------------------------------------------------------
   recados: {
-    menu: "Recados",
-    /** O item do menu leva direto ao mural, não à seção da home. */
-    menuLink: "/recados",
     rotulo: "Mural de recados",
     titulo: "Palavras de *quem nos quer bem*",
     lead: "Os recados que chegam ficam aqui depois que a gente lê.",
@@ -307,7 +302,6 @@ export const home = {
   // Dúvidas: perguntas e respostas vêm do banco; o contato também.
   // --------------------------------------------------------------------------
   duvidas: {
-    menu: "Dúvidas",
     rotulo: "Dúvidas",
     titulo: "Perguntas *frequentes*",
   },
@@ -318,9 +312,13 @@ export const home = {
   menu: {
     /** Botão de destaque no menu (leva a /confirmar). */
     cta: "Confirmar presença",
-    /** Links extras, depois das seções (páginas internas). */
+    /**
+     * Links extras, depois das seções. Galeria vem antes de Dúvidas, mas a
+     * seção Dúvidas fica no fim da home; por isso Dúvidas é extra (âncora).
+     */
     extras: [
       { texto: "Galeria", link: "/galeria" },
+      { texto: "Dúvidas", link: "/#duvidas" },
       { texto: "Cerimonial", link: "/cerimonial" },
     ],
   },
