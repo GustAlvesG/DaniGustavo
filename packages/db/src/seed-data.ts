@@ -179,7 +179,7 @@ export const seedSettings: { key: string; value: unknown; isPublic: boolean }[] 
       address: "R. Papagaio, 1800 - Roma, Volta Redonda - RJ, 27257-770",
       lat: null,
       lng: null,
-      time: "17h",
+      time: "18h",
     },
     isPublic: true,
   },
@@ -209,7 +209,6 @@ export const seedSettings: { key: string; value: unknown; isPublic: boolean }[] 
     },
     isPublic: true,
   },
-  // TODO(conteudo): horários após a cerimônia são estimativa; confirmar a programação.
   {
     key: "schedule.items",
     value: [
@@ -219,9 +218,7 @@ export const seedSettings: { key: string; value: unknown; isPublic: boolean }[] 
         text: "Chegue com calma, cumprimente quem já está lá e escolha um lugar.",
       },
       { time: "16h", title: "Cerimônia", text: "Dura cerca de 40 minutos." },
-      { time: "17h", title: "Recepção", text: "Coquetel e fotos logo após a cerimônia." },
-      { time: "18h30", title: "Jantar", text: "Mesas por grupo. Avise se tiver restrição." },
-      { time: "20h30", title: "Festa", text: "Pista aberta. Prepare o pé de dança." },
+      { time: "18h", title: "Recepção", text: "Hora de celebrar com a gente." },
     ],
     isPublic: true,
   },
@@ -229,34 +226,15 @@ export const seedSettings: { key: string; value: unknown; isPublic: boolean }[] 
   {
     key: "dresscode",
     value: {
-      text: "Traje passeio, com tons de azul. Pode escolher o seu azul, com detalhes brancos.",
-      palette: [
-        { name: "Azul marinho", hex: "#1F2A4D" },
-        { name: "Azul serenity", hex: "#92A8D1" },
-        { name: "Azul claro", hex: "#BBD0EC" },
-        { name: "Branco", hex: "#FFFFFF" },
-      ],
-      avoid: ["Branco e off-white total (reservado à noiva)"],
+      text: "Traje passeio. Só pedimos que evite rosa e off-white.",
+      palette: [],
+      avoid: ["Rosa", "Off-white"],
     },
     isPublic: true,
   },
-  // TODO(conteudo): hospedagens reais, distâncias e links.
   {
     key: "accommodation.items",
-    value: [
-      {
-        name: "Hotel a definir",
-        distance: "10 minutos do local",
-        url: null,
-        note: "Peça o código do casamento ao reservar.",
-      },
-      {
-        name: "Pousada a definir",
-        distance: "15 minutos do local",
-        url: null,
-        note: "Boa opção para quem vem em grupo.",
-      },
-    ],
+    value: [],
     isPublic: true,
   },
   // TODO(conteudo): orientação real de como chegar.
@@ -284,7 +262,7 @@ export const seedSettings: { key: string; value: unknown; isPublic: boolean }[] 
       {
         question: "Quero dar um presente. Como faço?",
         answer:
-          "A lista está em Presentes. Você escolhe um item ou contribui com o valor que quiser. Presença é o que mais importa.",
+          "Preparamos uma lista com carinho em Presentes. Você escolhe um item ou contribui com o valor que quiser, no Pix ou no cartão.",
       },
       {
         question: "Qual o horário de chegada?",

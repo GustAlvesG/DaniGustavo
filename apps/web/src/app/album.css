@@ -69,6 +69,10 @@
       0 1px 2px rgb(20 33 61 / 0.08),
       0 22px 40px -20px rgb(20 33 61 / 0.45);
   }
+  /* Sem legenda, a borda de baixo fica maior, como numa polaroid de verdade. */
+  .polaroid:not(:has(.legenda)) {
+    padding-bottom: 30px;
+  }
   .polaroid::before {
     content: "";
     position: absolute;
@@ -109,6 +113,9 @@
   @media (max-width: 620px) {
     .polaroid {
       padding: 8px 8px 12px;
+    }
+    .polaroid:not(:has(.legenda)) {
+      padding-bottom: 22px;
     }
   }
 

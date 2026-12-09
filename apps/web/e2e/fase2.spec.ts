@@ -59,10 +59,6 @@ test("home mostra todas as seções com o conteúdo da API", async ({ page }) =>
     "href",
     /calendar\.google\.com/,
   );
-  for (const item of s.accommodation.items) {
-    await expect(page.locator("#hospedagem").getByText(item.name, { exact: true })).toBeVisible();
-  }
-
   for (const item of s.schedule) {
     await expect(page.locator("#programacao").getByText(item.title, { exact: true })).toBeVisible();
   }

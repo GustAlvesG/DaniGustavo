@@ -40,7 +40,7 @@ export function Traje({ site, pagina }: { site: SiteContent; pagina?: number }) 
             </ul>
           ) : null}
           {avoid.length ? (
-            <div className={cx(styles.evitar, "rv d3")}>
+            <div className={cx(styles.evitar, !palette.length && styles.evitarSolo, "rv d3")}>
               <svg
                 viewBox="0 0 24 24"
                 fill="none"

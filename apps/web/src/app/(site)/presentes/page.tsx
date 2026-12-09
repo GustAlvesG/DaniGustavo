@@ -28,7 +28,7 @@ export default async function PresentesPage() {
             as="h1"
             rotulo="Lista de presentes"
             className="mx-auto mb-14 max-w-[640px] items-center text-center"
-            lead="Presença é o que mais importa. Se quiser nos presentear, escolha um item para a casa ou para a lua de mel, ou contribua com o valor que quiser."
+            lead="Preparamos com carinho uma lista de presentes. Se quiser nos presentear, escolha um item para a casa nova ou para a lua de mel, ou contribua com o valor que quiser."
           >
             Um presente <em>para nós dois</em>
           </SectionHeading>

@@ -20,7 +20,6 @@ export function Programacao({ site, pagina }: { site: SiteContent; pagina?: numb
           pagina={pagina}
           rotulo={programacao.rotulo}
           titulo={programacao.titulo}
-          lead={programacao.lead}
         />
         <div className={styles.tl}>
           <div className={styles.tlLinha} aria-hidden="true" data-timeline-line="" />

@@ -17,7 +17,7 @@ import styles from "./home.module.css";
 
 /**
  * O casamento: foto numa moldura de papel com cantoneiras e, ao lado,
- * cartões de fio duplo com quando, onde e onde ficar. Tudo do banco
+ * cartões de fio duplo com quando e onde. Tudo do banco
  * (/api/site), menos a foto e a frase de apoio (content/home.ts).
  */
 export function Casamento({ site, pagina }: { site: SiteContent; pagina?: number }) {
@@ -124,32 +124,6 @@ export function Casamento({ site, pagina }: { site: SiteContent; pagina?: number
                 </div>
               </article>
             ))}
-
-            {site.accommodation.items.length ? (
-              <article
-                className={cx("cartao de-dir", styles.cartao)}
-                id="hospedagem"
-                aria-labelledby="hospedagem-titulo"
-              >
-                <IconHouse />
-                <div className="rotulo">Hospedagem</div>
-                <h3 id="hospedagem-titulo">{casamento.tituloHospedagem}</h3>
-                <ul className={styles.hosp}>
-                  {site.accommodation.items.map((item) => (
-                    <li key={item.name}>
-                      {item.url ? (
-                        <a href={item.url} target="_blank" rel="noopener">
-                          <b>{item.name}</b>
-                        </a>
-                      ) : (
-                        <b>{item.name}</b>
-                      )}{" "}
-                      · {item.distance}.{item.note ? ` ${item.note}` : ""}
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            ) : null}
           </div>
         </div>
       </div>
@@ -180,15 +154,6 @@ function IconPin() {
     <svg {...icon}>
       <path d="M16 29s9-8.4 9-15a9 9 0 0 0-18 0c0 6.6 9 15 9 15z" />
       <circle cx="16" cy="14" r="3.2" />
-    </svg>
-  );
-}
-
-function IconHouse() {
-  return (
-    <svg {...icon}>
-      <path d="M4 26V12l12-7 12 7v14" />
-      <path d="M12 26v-8h8v8M2 26h28" />
     </svg>
   );
 }

@@ -5,7 +5,7 @@
  *
  * Este arquivo é para editar à vontade. Tudo o que é "apresentação" da home
  * mora aqui; os DADOS DO EVENTO (data, local, programação, traje, perguntas,
- * hospedagem, contato e prazo da confirmação) vêm do banco, pela API, e se
+ * contato e prazo da confirmação) vêm do banco, pela API, e se
  * editam no seed ou no painel (veja docs/PERSONALIZAR.md).
  *
  * Regrinhas:
@@ -187,7 +187,7 @@ export const home = {
   },
 
   // --------------------------------------------------------------------------
-  // O casamento: data, local e hospedagem vêm do banco. O título é montado
+  // O casamento: data e local vêm do banco. O título é montado
   // com a data ("Sábado, *10 de abril* de 2027").
   // --------------------------------------------------------------------------
   casamento: {
@@ -199,7 +199,6 @@ export const home = {
       alt: "Casal de branco caminhando de mãos dadas no crepúsculo azul",
       posicao: "center 40%",
     } satisfies Foto,
-    tituloHospedagem: "Onde ficar",
   },
 
   // --------------------------------------------------------------------------
@@ -226,7 +225,6 @@ export const home = {
     menu: "Programação",
     rotulo: "Programação",
     titulo: "O dia, *hora a hora*",
-    lead: "Os horários depois da cerimônia são uma estimativa.",
   },
 
   // --------------------------------------------------------------------------
@@ -235,8 +233,8 @@ export const home = {
   traje: {
     menu: "Traje",
     rotulo: "Dress code",
-    titulo: "Traje passeio, *em tons de azul*",
-    lead: "Pode escolher o seu azul, com detalhes brancos.",
+    titulo: "Traje *passeio*",
+    lead: "Só pedimos que evite rosa e off-white.",
     foto: {
       arquivo: "dsc065521.jpg",
       alt: "Casal em pé no topo do morro sob céu azul intenso",
@@ -252,9 +250,9 @@ export const home = {
     /** O item do menu leva direto à lista, não à seção da home. */
     menuLink: "/presentes",
     rotulo: "Presentes",
-    titulo: "Presença é o que *mais importa*",
+    titulo: "Nossa lista de *presentes*",
     texto:
-      "Se quiser nos presentear, a lista está aqui no site. Você escolhe um item para a casa nova ou para a lua de mel, ou contribui com o valor que quiser, no Pix ou no cartão.",
+      "Preparamos com carinho uma lista de presentes aqui no site. Se quiser nos presentear, é só escolher um item para a casa nova ou para a lua de mel, ou contribuir com o valor que quiser, no Pix ou no cartão.",
     foto: {
       arquivo: "dsc06230.jpg",
       alt: "Abraço testa com testa na luz dourada",
