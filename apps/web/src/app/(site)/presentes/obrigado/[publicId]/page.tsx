@@ -80,7 +80,6 @@ async function Obrigado({
       <Polaroid
         foto={home.presentes.foto}
         sizes="240px"
-        legenda={home.presentes.legendaFoto}
         className="r1 mx-auto w-[220px] lg:col-span-4 lg:col-start-2 lg:row-start-2 lg:mx-0 lg:w-[210px]"
       />
     </div>

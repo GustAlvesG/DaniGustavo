@@ -87,9 +87,9 @@ export const home = {
     chamada: "Vamos nos casar",
     /** Foto de fundo em telas largas (computador, tablet deitado). Prefira foto deitada. */
     fotoDesktop: {
-      arquivo: "dsc06378.jpg",
-      alt: "Dani e Gustavo caminhando num campo dourado ao pôr do sol, com montanhas ao fundo",
-      posicao: "center 55%",
+      arquivo: "dsc06387.jpg",
+      alt: "Dani e Gustavo correndo de mãos dadas no campo dourado ao pôr do sol, com morros ao fundo",
+      posicao: "center 60%",
     } satisfies Foto,
     /** Foto de fundo no celular (até 700px de largura). Prefira foto em pé. */
     fotoCelular: {
@@ -107,57 +107,51 @@ export const home = {
   },
 
   // --------------------------------------------------------------------------
-  // Nossa história: as polaroids com ano, título e texto.
+  // Nossa história: uma polaroid por ano, só com o ano embaixo.
   // --------------------------------------------------------------------------
   historia: {
     menu: "História",
     rotulo: "Nossa história",
-    titulo: "Dez anos *colados* no mesmo álbum",
+    titulo: "Quatro anos *colados* no mesmo álbum",
     lead: "Alguns momentos que nos trouxeram até aqui.",
-    // TODO(conteudo): conferir anos e textos com o casal.
     momentos: [
       {
-        ano: "2016",
-        titulo: "A gente se conheceu",
-        texto: "Foi num churrasco de amigos. Falamos a noite toda sobre nada.",
-        foto: { arquivo: "dsc06205.jpg", alt: "Close do casal na luz de fim de tarde" },
-      },
-      {
-        ano: "2017",
-        titulo: "Primeiro encontro de verdade",
-        texto: "Um café que durou quatro horas. O garçom já tinha desistido de nós.",
+        ano: "2022",
         foto: {
-          arquivo: "img_7871.jpg",
-          alt: "Casal abraçado olhando-se, com o sol se pondo atrás",
-          posicao: "40% center",
+          arquivo: "2022.jpg",
+          alt: "Dani e Gustavo diante do espelho, de camisas de time de e-sports, ele de branco e ela de preto",
         },
       },
       {
-        ano: "2020",
-        titulo: "Casa nova",
-        texto: "Duas pessoas, um gato e caixas por todo lado.",
-        foto: { arquivo: "dsc06384.jpg", alt: "Casal de costas caminhando no capim dourado" },
+        ano: "2023",
+        foto: {
+          arquivo: "2023.jpg",
+          alt: "Selfie de perto dos dois sorrindo, sob um teto de treliça metálica",
+        },
       },
       {
-        ano: "2023",
-        titulo: "A viagem longa",
-        texto: "Pegamos o mapa errado e foi o melhor dia da viagem.",
+        ano: "2024",
         foto: {
-          arquivo: "img_7977.jpg",
-          alt: "Casal pequeno no topo da pedra, com trilha e montanhas",
+          arquivo: "2024.jpg",
+          alt: "Dani e Gustavo sentados numa poltrona sob uma árvore enfeitada de luzinhas",
+        },
+      },
+      {
+        ano: "2025",
+        foto: {
+          arquivo: "2025.jpg",
+          alt: "Beijo sob as luzes de Natal, ela de vestido vermelho e ele de camisa preta",
         },
       },
       {
         ano: "2026",
-        titulo: "O pedido",
-        texto: "Ela disse sim antes de ele terminar a frase.",
         foto: { arquivo: "dsc05969.jpg", alt: "Casal de branco se beijando no campo dourado" },
       },
     ],
   },
 
   // --------------------------------------------------------------------------
-  // Do nosso álbum: fotos soltas com legenda (a altura segue cada foto).
+  // Do nosso álbum: fotos soltas (a altura segue cada foto).
   // --------------------------------------------------------------------------
   album: {
     rotulo: "Pelo caminho",
@@ -166,34 +160,28 @@ export const home = {
       {
         arquivo: "dsc06230.jpg",
         alt: "Abraço testa com testa na luz dourada, montanhas ao fundo",
-        legenda: "Luz de fim de tarde",
       },
       {
         arquivo: "dsc04828copiar.jpg",
         alt: "Close do casal em preto e branco",
-        legenda: "Em preto e branco",
       },
       {
         arquivo: "dsc06264.jpg",
         alt: "Casal de costas, de mãos dadas, olhando o pôr do sol nas montanhas",
-        legenda: "Olhando na mesma direção",
       },
       {
         arquivo: "img_8091.jpg",
         alt: "Casal abraçado à noite, em preto e branco",
-        legenda: "Depois que o sol foi embora",
       },
       {
         arquivo: "dsc04745.jpg",
         alt: "Casal de mãos dadas, ela olhando para a câmera",
-        legenda: "De mãos dadas",
       },
       {
         arquivo: "dsc06378.jpg",
         alt: "Casal caminhando no campo dourado ao pôr do sol",
-        legenda: "O campo dourado",
       },
-    ] satisfies (Foto & { legenda: string })[],
+    ] satisfies Foto[],
     /** Link no fim da seção para a página com todas as fotos (vazio = sem link). */
     linkGaleria: "Ver todas as fotos",
   },
@@ -211,7 +199,6 @@ export const home = {
       alt: "Casal de branco caminhando de mãos dadas no crepúsculo azul",
       posicao: "center 40%",
     } satisfies Foto,
-    legendaFoto: "Até lá, contando os dias.",
     tituloHospedagem: "Onde ficar",
   },
 
@@ -272,7 +259,6 @@ export const home = {
       arquivo: "dsc06230.jpg",
       alt: "Abraço testa com testa na luz dourada",
     } satisfies Foto,
-    legendaFoto: "Obrigado por fazer parte",
     botoes: [{ texto: "Ver a lista de presentes", link: "/presentes" }] as {
       texto: string;
       link: string;
@@ -351,7 +337,7 @@ export const home = {
 } satisfies {
   secoes: SecaoHome[];
   historia: Secao & {
-    momentos: { ano: string; titulo: string; texto: string; foto: Foto }[];
+    momentos: { ano: string; foto: Foto }[];
   };
   album: Secao;
   casamento: Omit<Secao, "titulo">;

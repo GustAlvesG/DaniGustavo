@@ -2,8 +2,6 @@
  * Fotos da página /galeria. Mesmo esquema de content/home.ts: coloque o
  * arquivo em `apps/web/public/fotos/` e acrescente uma linha aqui. A ordem
  * da lista é a ordem na página (em colunas, de cima para baixo).
- *
- * `legenda` é opcional (aparece em itálico embaixo da polaroid).
  */
 import type { Foto } from "./home";
 
@@ -40,5 +38,5 @@ export const galeria = {
     { arquivo: "dsc05465.jpg", alt: "Casal em preto e branco ao lado de um carro antigo" },
     { arquivo: "dsc06426.jpg", alt: "Casal de costas caminhando no campo ao entardecer" },
     { arquivo: "img_7846.jpg", alt: "Casal de costas na estrada de terra, com o sol se pondo" },
-  ] satisfies (Foto & { legenda?: string })[] as (Foto & { legenda?: string })[],
+  ] satisfies Foto[],
 };

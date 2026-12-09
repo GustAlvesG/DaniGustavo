@@ -31,7 +31,6 @@ export function Album({ pagina }: { pagina?: number }) {
                   sizes="(max-width: 620px) 45vw, (max-width: 1000px) 45vw, 340px"
                 />
               </div>
-              <figcaption>{f.legenda}</figcaption>
             </figure>
           ))}
         </div>

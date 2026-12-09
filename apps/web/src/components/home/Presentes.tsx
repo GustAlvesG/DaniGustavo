@@ -13,7 +13,6 @@ export function Presentes({ pagina }: { pagina?: number }) {
         <Polaroid
           foto={presentes.foto}
           sizes="300px"
-          legenda={presentes.legendaFoto}
           className={cx(styles.presentesFoto, "r1 assenta-d")}
         />
         <div>

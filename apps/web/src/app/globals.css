@@ -268,6 +268,15 @@
     font-kerning: normal;
     background-color: var(--color-marinho);
     scroll-padding-top: var(--nav-h);
+    /*
+     * Com o html em `visible`, o overflow do body sobe para a viewport e o
+     * body deixa de cortar. Aí as fotos no começo da revelação (assenta gira
+     * 18°, de-esq/de-dir andam 90px) alargam a página e o Chrome do celular
+     * afasta o zoom: aparecia uma faixa marinho à direita. Com `clip` aqui o
+     * body corta de verdade. `clip` não cria contêiner de rolagem: sticky e
+     * `animation-timeline: view()` seguem funcionando.
+     */
+    overflow-x: clip;
   }
 
   body {

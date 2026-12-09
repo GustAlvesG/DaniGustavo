@@ -64,13 +64,16 @@
 .heroVeu {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgb(20 33 61 / 0.62) 0%,
-    rgb(20 33 61 / 0.22) 34%,
-    rgb(20 33 61 / 0.05) 58%,
-    rgb(20 33 61 / 0.45) 100%
-  );
+  /* A mancha radial escurece só atrás do texto: o vestido claro do casal passa por trás da data e do local. */
+  background:
+    radial-gradient(ellipse 46% 30% at 50% 36%, rgb(20 33 61 / 0.4), transparent),
+    linear-gradient(
+      180deg,
+      rgb(20 33 61 / 0.62) 0%,
+      rgb(20 33 61 / 0.22) 34%,
+      rgb(20 33 61 / 0.05) 58%,
+      rgb(20 33 61 / 0.45) 100%
+    );
 }
 
 .heroConteudo {
@@ -188,14 +191,6 @@
   margin-top: 56px;
 }
 
-.momento p {
-  margin: 22px 6px 0;
-  font-size: 1.08rem;
-  line-height: 1.4;
-  text-align: center;
-  color: var(--color-suave);
-}
-
 @media (max-width: 1000px) {
   .historiaGrid {
     grid-template-columns: repeat(3, 1fr);
@@ -209,9 +204,6 @@
   .historiaGrid {
     grid-template-columns: 1fr 1fr;
     gap: 40px 18px;
-  }
-  .momento p {
-    font-size: 1rem;
   }
   /* Número ímpar de momentos: o último fica sozinho, centralizado. */
   .momento:last-child:nth-child(odd) {
@@ -234,13 +226,6 @@
   break-inside: avoid;
 }
 
-.fotoAlbum figcaption {
-  padding-top: 10px;
-  font-size: 1.1rem;
-  font-style: italic;
-  text-align: center;
-}
-
 .maisFotos {
   margin-top: 8px;
   text-align: center;
@@ -253,9 +238,6 @@
   }
   .fotoAlbum {
     margin-bottom: 28px;
-  }
-  .fotoAlbum figcaption {
-    font-size: 0.98rem;
   }
 }
 

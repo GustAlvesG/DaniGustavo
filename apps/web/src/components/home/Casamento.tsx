@@ -18,7 +18,7 @@ import styles from "./home.module.css";
 /**
  * O casamento: foto numa moldura de papel com cantoneiras e, ao lado,
  * cartões de fio duplo com quando, onde e onde ficar. Tudo do banco
- * (/api/site), menos a foto, a legenda e a frase de apoio (content/home.ts).
+ * (/api/site), menos a foto e a frase de apoio (content/home.ts).
  */
 export function Casamento({ site, pagina }: { site: SiteContent; pagina?: number }) {
   const { casamento } = home;
@@ -58,7 +58,6 @@ export function Casamento({ site, pagina }: { site: SiteContent; pagina?: number
             <div className={styles.fotoPaisagem}>
               <FotoImg foto={casamento.foto} sizes="(max-width: 860px) 92vw, 560px" fill />
             </div>
-            <figcaption>{casamento.legendaFoto}</figcaption>
           </figure>
 
           <div className={styles.pilha}>

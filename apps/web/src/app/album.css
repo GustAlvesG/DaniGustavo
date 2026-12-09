@@ -106,19 +106,9 @@
     letter-spacing: 0.26em;
     color: var(--color-suave);
   }
-  .legenda span {
-    display: block;
-    font-size: 1.22rem;
-    font-style: italic;
-    line-height: 1.2;
-    margin-top: 4px;
-  }
   @media (max-width: 620px) {
     .polaroid {
       padding: 8px 8px 12px;
-    }
-    .legenda span {
-      font-size: 1.05rem;
     }
   }
 

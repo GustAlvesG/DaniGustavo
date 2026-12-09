@@ -34,7 +34,6 @@ export default async function NotFound() {
             <Polaroid
               foto={naoEncontrada.foto}
               sizes="320px"
-              legenda={naoEncontrada.legenda}
               className="r4"
             />
           </div>

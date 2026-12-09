@@ -96,7 +96,7 @@ test("nossa história: polaroids do conteúdo local, com ano e foto", async ({ p
   const story = page.locator("section#historia");
   await expect(story.locator("li")).toHaveCount(home.historia.momentos.length);
   for (const m of home.historia.momentos) {
-    await expect(story.getByText(m.titulo, { exact: true })).toBeAttached();
+    await expect(story.getByText(m.ano, { exact: true })).toBeAttached();
     await expect(story.getByRole("img", { name: m.foto.alt })).toBeAttached();
   }
   // As fotos passam pelo otimizador do next/image.

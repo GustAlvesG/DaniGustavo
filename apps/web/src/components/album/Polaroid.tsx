@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { Foto } from "@/content/home";
 import { cx } from "@/lib/cx";
 import { FotoImg } from "./FotoImg";
@@ -8,8 +7,6 @@ export type PolaroidProps = {
   sizes: string;
   /** Linha pequena em caixa alta (ex.: o ano). */
   sobre?: string;
-  /** Legenda em itálico. */
-  legenda?: ReactNode;
   /**
    * "retrato": recorte 4:5 (padrão). "natural": a foto inteira, na
    * proporção do arquivo (álbum e galeria).
@@ -20,17 +17,16 @@ export type PolaroidProps = {
   as?: "figure" | "div";
 };
 
-/** Foto colada no álbum: moldura branca de polaroid, fita washi e legenda. */
+/** Foto colada no álbum: moldura branca de polaroid, fita washi e, se quiser, uma linha com o ano. */
 export function Polaroid({
   foto,
   sizes,
   sobre,
-  legenda,
   formato = "retrato",
   className,
   as: Tag = "figure",
 }: PolaroidProps) {
-  const Legenda = Tag === "figure" ? "figcaption" : "div";
+  const Sobre = Tag === "figure" ? "figcaption" : "div";
   return (
     <Tag className={cx("polaroid", className)}>
       {formato === "retrato" ? (
@@ -40,11 +36,10 @@ export function Polaroid({
       ) : (
         <FotoImg foto={foto} sizes={sizes} className="bg-[#e8e4da]" />
       )}
-      {sobre || legenda ? (
-        <Legenda className="legenda">
-          {sobre ? <b>{sobre}</b> : null}
-          {legenda ? <span>{legenda}</span> : null}
-        </Legenda>
+      {sobre ? (
+        <Sobre className="legenda">
+          <b>{sobre}</b>
+        </Sobre>
       ) : null}
     </Tag>
   );

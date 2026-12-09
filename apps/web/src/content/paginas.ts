@@ -35,6 +35,5 @@ export const paginas = {
       arquivo: "img_7977.jpg",
       alt: "Dani e Gustavo pequenos no topo da pedra, com a trilha e as montanhas",
     } satisfies Foto,
-    legenda: "Pegamos o caminho errado também.",
   },
 };

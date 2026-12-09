@@ -60,7 +60,6 @@ export default async function GalleryPage() {
                     as="div"
                     foto={f}
                     formato="natural"
-                    legenda={f.legenda}
                     sizes="(min-width: 1024px) 340px, 45vw"
                     className={TILTS[i % TILTS.length]}
                   />
