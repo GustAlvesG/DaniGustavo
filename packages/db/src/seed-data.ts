@@ -225,7 +225,7 @@ export const seedSettings: { key: string; value: unknown; isPublic: boolean }[] 
   {
     key: "dresscode",
     value: {
-      text: "Sugerimos traje passeio, mas fique à vontade para vir como se sentir bem. Nosso único pedido é deixar o branco e o off-white para a noiva.",
+      text: "O traje é passeio. Nas cores, fique à vontade, mas, se puder, dê preferência a tons claros ou azuis. Só pedimos que deixe o branco e o off-white para a noiva.",
       palette: [],
       avoid: ["Branco", "Off-white"],
     },
