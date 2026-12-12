@@ -6,7 +6,7 @@ import styles from "./home.module.css";
 
 const DELAYS = ["d1", "d2", "d2", "d3"];
 
-/** Traje: foto no arco e, ao lado, a paleta e o que evitar (do banco). */
+/** Traje: foto no arco e, ao lado, a paleta e o que é reservado à noiva (do banco). */
 export function Traje({ site, pagina }: { site: SiteContent; pagina?: number }) {
   const { traje } = home;
   const { palette, avoid } = site.dressCode;
@@ -52,7 +52,7 @@ export function Traje({ site, pagina }: { site: SiteContent; pagina?: number }) 
                 <path d="M5.6 18.4L18.4 5.6" />
               </svg>
               <div>
-                <b>Evite:</b>
+                <b>{traje.rotuloEvitar}</b>
                 <ul>
                   {avoid.map((a) => (
                     <li key={a}>{a}.</li>

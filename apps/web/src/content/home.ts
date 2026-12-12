@@ -231,8 +231,10 @@ export const home = {
   // --------------------------------------------------------------------------
   traje: {
     rotulo: "Dress code",
-    titulo: "Traje *passeio*",
-    lead: "Só pedimos que evite branco e off-white, que são da noiva.",
+    titulo: "Uma *sugestão* de traje",
+    lead: "Sugerimos traje passeio, mas fique à vontade para vir como se sentir bem. Nosso único pedido é deixar o branco e o off-white para a noiva.",
+    /** Rótulo da lista do que não usar (itens vêm do banco). */
+    rotuloEvitar: "Reservado à noiva:",
     foto: {
       arquivo: "dsc065521.jpg",
       alt: "Casal em pé no topo do morro sob céu azul intenso",

@@ -39,7 +39,7 @@ export const SITE_FALLBACK: SiteContent = {
     { time: "18h", title: "Recepção", text: "Hora de celebrar com a gente." },
   ],
   dressCode: {
-    text: "Traje passeio. Só pedimos que evite branco e off-white, que são da noiva.",
+    text: "Sugerimos traje passeio, mas fique à vontade para vir como se sentir bem. Nosso único pedido é deixar o branco e o off-white para a noiva.",
     palette: [],
     avoid: ["Branco", "Off-white"],
   },
