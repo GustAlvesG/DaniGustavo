@@ -472,94 +472,12 @@
   aspect-ratio: 3 / 4.3;
 }
 
-.paleta {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  margin: 30px 0 26px;
-  padding: 0;
-  list-style: none;
-}
-
-.paleta li {
-  text-align: center;
-}
-
-.chip {
-  display: block;
-  width: 100%;
-  max-width: 92px;
-  aspect-ratio: 1;
-  margin: 0 auto 10px;
-  border-radius: 50%;
-  box-shadow:
-    inset 0 0 0 1px rgb(27 42 74 / 0.2),
-    0 10px 20px -12px rgb(20 33 61 / 0.5);
-}
-
-.paleta b {
-  display: block;
-  font-size: 1.05rem;
-  font-weight: 500;
-  line-height: 1.2;
-}
-
-.paleta small {
-  font-family: var(--font-sans);
-  font-size: 0.66rem;
-  letter-spacing: 0.14em;
-  color: var(--color-suave);
-}
-
-.evitar {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  padding: 18px 20px;
-  border-top: 1px solid rgb(27 42 74 / 0.18);
-  border-bottom: 1px solid rgb(27 42 74 / 0.18);
-  color: var(--color-suave);
-}
-
-.evitar svg {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  margin-top: 3px;
-  color: var(--color-tinta);
-}
-
-/* Sem paleta, o bloco vem logo depois do título e precisa do respiro dela. */
-.evitarSolo {
-  margin-top: 30px;
-}
-
-.evitar b {
-  font-weight: 500;
-  color: var(--color-tinta);
-}
-
-.evitar ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 @media (max-width: 860px) {
   .trajeGrid {
     grid-template-columns: 1fr;
   }
   .trajeGrid :global(.arco) {
     max-width: 330px;
-  }
-}
-
-@media (max-width: 420px) {
-  .paleta {
-    gap: 10px;
-  }
-  .paleta b {
-    font-size: 0.92rem;
   }
 }
 

@@ -55,7 +55,7 @@ versões em WebP/AVIF no tamanho de cada tela. A largura e a altura são lidas d
 
 ## 3. Dados do casamento (vêm do banco)
 
-Data e hora, local e endereço, programação, traje (cores e "evite"), hospedagem, perguntas
+Data e hora, local e endereço, programação, traje (só o texto), hospedagem, perguntas
 frequentes, contato, prazo da confirmação, manual dos padrinhos e textos de SEO ficam na tabela
 `settings` do banco e chegam ao site por `GET /api/site`. **O jeito normal de editar é o painel**,
 em **Configurações** (passo a passo na seção 7): salvar valida os dados e avisa o site na hora.
@@ -358,7 +358,7 @@ Cada bloco tem o próprio botão de salvar e é validado antes de ir para o site
   longitude). Sem link, o site monta o do Google Maps pelo endereço.
 - **Contato**: WhatsApp (só números, com 55 e DDD), e-mail e frase.
 - **Presentes e pagamento**: taxa do cartão (%) e categorias da lista.
-- **Programação**, **Traje** (texto, paleta e o que evitar), **Hospedagem**, **Dúvidas** e
+- **Programação**, **Traje** (só o texto), **Hospedagem**, **Dúvidas** e
   **Compartilhamento** (título e descrição do link).
 - **Avançado**: nossa história, galeria e manual dos padrinhos (este em JSON). As fotos em si
   continuam na pasta do site (seção 2).

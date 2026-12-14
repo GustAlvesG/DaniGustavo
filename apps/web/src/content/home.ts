@@ -227,14 +227,12 @@ export const home = {
   },
 
   // --------------------------------------------------------------------------
-  // Traje: cores e o que evitar vêm do banco.
+  // Traje: só a indicação do traje.
   // --------------------------------------------------------------------------
   traje: {
     rotulo: "Dress code",
-    titulo: "Traje *passeio*",
-    lead: "O traje é passeio. Nas cores, fique à vontade, mas, se puder, dê preferência a tons claros ou azuis. Só pedimos que deixe o branco e o off-white para a noiva.",
-    /** Rótulo da lista do que não usar (itens vêm do banco). */
-    rotuloEvitar: "Reservado à noiva:",
+    titulo: "Traje *a passeio*",
+    lead: "Se puder, evite tons de azul, que serão usados pelas madrinhas, e também o branco e o off-white, que são as cores da noiva.",
     foto: {
       arquivo: "dsc065521.jpg",
       alt: "Casal em pé no topo do morro sob céu azul intenso",

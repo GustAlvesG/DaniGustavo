@@ -63,9 +63,9 @@ test("home mostra todas as seções com o conteúdo da API", async ({ page }) =>
   for (const item of s.schedule) {
     await expect(page.locator("#programacao").getByText(item.title, { exact: true })).toBeVisible();
   }
-  for (const color of s.dressCode.palette) {
-    await expect(page.locator("#traje").getByText(color.name, { exact: true })).toBeVisible();
-  }
+  await expect(
+    page.locator("#traje").getByRole("heading", { name: /traje a passeio/i }),
+  ).toBeVisible();
   // Confirmação na home é um convite a ir para /confirmar (o RSVP é por convite).
   await expect(
     page.locator("#rsvp").getByRole("link", { name: home.rsvp.cartao.botao }),

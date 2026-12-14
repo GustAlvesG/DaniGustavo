@@ -479,29 +479,6 @@ export function Configuracoes() {
             onChange={(e) => set("dresscode", { ...dress, text: e.target.value })}
           />
         </Field>
-        <ListEditor
-          label="Paleta de cores"
-          items={(dress.palette ?? []) as Item[]}
-          fields={[
-            { key: "name", label: "Nome da cor" },
-            { key: "hex", label: "Cor", type: "color" },
-          ]}
-          blank={{ name: "", hex: "#92a8d1" }}
-          itemName={(it, i) => String(it.name || `Cor ${i + 1}`)}
-          onChange={(x) => set("dresscode", { ...dress, palette: x })}
-        />
-        <Field label="Evitar" hint="Um item por linha.">
-          <textarea
-            rows={3}
-            value={((dress.avoid ?? []) as string[]).join("\n")}
-            onChange={(e) =>
-              set("dresscode", {
-                ...dress,
-                avoid: e.target.value.split("\n").filter((l, i, a) => l.trim() || i < a.length - 1),
-              })
-            }
-          />
-        </Field>
       </Section>
 
       <Section

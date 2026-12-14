@@ -39,9 +39,9 @@ export const SITE_FALLBACK: SiteContent = {
     { time: "18h", title: "Recepção", text: "Hora de celebrar com a gente." },
   ],
   dressCode: {
-    text: "O traje é passeio. Nas cores, fique à vontade, mas, se puder, dê preferência a tons claros ou azuis. Só pedimos que deixe o branco e o off-white para a noiva.",
+    text: "Traje a passeio. Se puder, evite tons de azul, que serão usados pelas madrinhas, e também o branco e o off-white, que são as cores da noiva.",
     palette: [],
-    avoid: ["Branco", "Off-white"],
+    avoid: [],
   },
   accommodation: {
     items: [],
