@@ -114,9 +114,9 @@ export const SiteContent = z.object({
     officialPhotosSoon: z.boolean(),
   }),
   contact: z.object({
-    /** Só dígitos com DDI (ex.: 5511900000000) ou vazio. */
-    whatsapp: z.string(),
-    email: z.string(),
+    /** Só dígitos com DDI (ex.: 5524999990000) ou vazio. O default aceita o registro antigo. */
+    whatsappDani: z.string().default(""),
+    whatsappGustavo: z.string().default(""),
     message: z.string(),
   }),
   rsvp: z.object({ deadline: isoDateTime }),

@@ -13,6 +13,7 @@ import type { Env } from "../env.ts";
 import { apiError } from "../errors.ts";
 import type { Mailer } from "../mailer.ts";
 import { nameMatches } from "../names.ts";
+import { closedContactText } from "../phone.ts";
 import type { RateLimiter } from "../rate-limit.ts";
 import { buildRsvpEmail } from "../rsvp-email.ts";
 
@@ -194,12 +195,10 @@ export function invitationRoutes(deps: InvitationDeps) {
 
     if (dto.isClosed) {
       const contact = (await getSetting(db, "couple.contact")) as {
-        whatsapp?: string;
-        email?: string;
+        whatsappDani?: string;
+        whatsappGustavo?: string;
       };
-      const how = [contact.email, contact.whatsapp ? `WhatsApp ${contact.whatsapp}` : ""]
-        .filter(Boolean)
-        .join(" ou ");
+      const how = closedContactText(contact);
       return apiError(
         c,
         409,

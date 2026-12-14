@@ -6,6 +6,7 @@ import {
   Invitation,
   LookupRequest,
   RsvpRequest,
+  SETTINGS_SCHEMAS,
   SiteContent,
 } from "../src/index.ts";
 
@@ -56,6 +57,20 @@ describe("LookupRequest e ApiError", () => {
 describe("SiteContent", () => {
   it("recusa conteúdo incompleto", () => {
     expect(SiteContent.safeParse({ couple: { names: "A", monogram: "A" } }).success).toBe(false);
+  });
+
+  it("registro antigo de contato (whatsapp + email) continua valendo, sem links", () => {
+    const old = { whatsapp: "5524981197269", email: "x@exemplo.com", message: "Oi" };
+    const empty = { whatsappDani: "", whatsappGustavo: "", message: "Oi" };
+    expect(SiteContent.shape.contact.parse(old)).toEqual(empty);
+    // Salvar pelo painel descarta whatsapp/email antigos e aceita número ausente.
+    expect(SETTINGS_SCHEMAS["couple.contact"].parse(old)).toEqual(empty);
+    expect(
+      SETTINGS_SCHEMAS["couple.contact"].parse({ ...empty, whatsappDani: "5524988530254" }),
+    ).toEqual({ ...empty, whatsappDani: "5524988530254" });
+    expect(
+      SETTINGS_SCHEMAS["couple.contact"].safeParse({ ...empty, whatsappGustavo: "123" }).success,
+    ).toBe(false);
   });
 });
 

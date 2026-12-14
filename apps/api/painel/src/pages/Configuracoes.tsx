@@ -320,6 +320,12 @@ export function Configuracoes() {
   const list = (key: SettingsKey) => (v[key] ?? []) as Item[];
   const sectionProps = { values: v, onSaved: () => undefined };
   const contact = obj("couple.contact");
+  // Registro antigo traz `email`: não reenvia (o campo saiu do schema).
+  const contactClean = {
+    whatsappDani: String(contact.whatsappDani ?? ""),
+    whatsappGustavo: String(contact.whatsappGustavo ?? ""),
+    message: String(contact.message ?? ""),
+  };
   const dress = obj("dresscode");
   const seo = obj("seo");
 
@@ -399,26 +405,34 @@ export function Configuracoes() {
 
       <Section id="cfg-contato" title="Contato" keys={["couple.contact"]} {...sectionProps}>
         <div className="form-grid">
-          <Field label="WhatsApp" hint="Só números, com 55 e DDD: 5524999990000.">
+          <Field label="WhatsApp da Dani" hint="Só números, com 55 e DDD: 5524999990000.">
             <input
               inputMode="numeric"
-              value={String(contact.whatsapp ?? "")}
+              value={String(contact.whatsappDani ?? "")}
               onChange={(e) =>
-                set("couple.contact", { ...contact, whatsapp: e.target.value.replace(/\D/g, "") })
+                set("couple.contact", {
+                  ...contactClean,
+                  whatsappDani: e.target.value.replace(/\D/g, ""),
+                })
               }
             />
           </Field>
-          <Field label="E-mail">
+          <Field label="WhatsApp do Gustavo" hint="Mesmo formato. Pode ficar vazio.">
             <input
-              type="email"
-              value={String(contact.email ?? "")}
-              onChange={(e) => set("couple.contact", { ...contact, email: e.target.value.trim() })}
+              inputMode="numeric"
+              value={String(contact.whatsappGustavo ?? "")}
+              onChange={(e) =>
+                set("couple.contact", {
+                  ...contactClean,
+                  whatsappGustavo: e.target.value.replace(/\D/g, ""),
+                })
+              }
             />
           </Field>
           <Field label="Frase do contato" className="span-2">
             <input
               value={String(contact.message ?? "")}
-              onChange={(e) => set("couple.contact", { ...contact, message: e.target.value })}
+              onChange={(e) => set("couple.contact", { ...contactClean, message: e.target.value })}
             />
           </Field>
         </div>

@@ -199,12 +199,11 @@ export const seedSettings: { key: string; value: unknown; isPublic: boolean }[] 
     ],
     isPublic: true,
   },
-  // TODO(conteudo): contato real dos noivos (WhatsApp só com dígitos e DDI).
   {
     key: "couple.contact",
     value: {
-      whatsapp: "5511900000000",
-      email: "contato@exemplo.com",
+      whatsappDani: "5524988530254",
+      whatsappGustavo: "5524981197269",
       message: "Alguma dúvida? Fale com a gente.",
     },
     isPublic: true,

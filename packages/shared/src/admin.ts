@@ -326,11 +326,12 @@ export const StoredVenue = z.object({
   ),
 });
 
+const whatsappRule = z.string().regex(/^(\d{12,13})?$/, {
+  error: "WhatsApp: só dígitos com DDI e DDD, ex.: 5524999990000.",
+});
 const contact = SiteContent.shape.contact.extend({
-  whatsapp: z.string().regex(/^(\d{12,13})?$/, {
-    error: "WhatsApp: só dígitos com DDI e DDD, ex.: 5524999990000.",
-  }),
-  email: z.union([z.literal(""), z.email({ error: "E-mail de contato inválido." })]),
+  whatsappDani: whatsappRule.default(""),
+  whatsappGustavo: whatsappRule.default(""),
 });
 
 /** Schema de cada chave editável de settings. Chaves fora daqui não são aceitas. */

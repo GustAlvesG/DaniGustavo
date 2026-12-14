@@ -356,7 +356,7 @@ Cada bloco tem o próprio botão de salvar e é validado antes de ir para o site
   presença** (depois dele o site não aceita respostas e mostra o contato de vocês).
 - **Locais**: cerimônia e recepção (nome, horário, endereço, link do mapa opcional, latitude e
   longitude). Sem link, o site monta o do Google Maps pelo endereço.
-- **Contato**: WhatsApp (só números, com 55 e DDD), e-mail e frase.
+- **Contato**: WhatsApp da Dani e do Gustavo (só números, com 55 e DDD; cada um é opcional) e frase.
 - **Presentes e pagamento**: taxa do cartão (%) e categorias da lista.
 - **Programação**, **Traje** (só o texto), **Hospedagem**, **Dúvidas** e
   **Compartilhamento** (título e descrição do link).

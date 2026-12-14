@@ -180,8 +180,8 @@ export const SITE_FALLBACK: SiteContent = {
     officialPhotosSoon: true,
   },
   contact: {
-    whatsapp: "",
-    email: "",
+    whatsappDani: "5524988530254",
+    whatsappGustavo: "5524981197269",
     message: "Alguma dúvida? Fale com a gente.",
   },
   rsvp: { deadline: "2027-03-10T23:59:59-03:00" },

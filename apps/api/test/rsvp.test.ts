@@ -339,7 +339,9 @@ describe("PUT /api/invitations/{token}/rsvp", () => {
       expect(res.status).toBe(409);
       const err = ApiError.parse(await res.json()).error;
       expect(err.code).toBe("rsvp_closed");
-      expect(err.message).toContain("contato@exemplo.com");
+      expect(err.message).toContain(
+        "WhatsApp da Dani (24) 98853-0254 ou do Gustavo (24) 98119-7269",
+      );
 
       const view = await late.app.request(`/api/invitations/${pontes}`);
       expect(Invitation.parse(await view.json()).isClosed).toBe(true);
