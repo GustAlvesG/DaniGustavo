@@ -69,7 +69,6 @@ async function loadInvitation(db: Database, token: string, now: Date) {
       ageRange: g.ageRange,
       isPlusOne: g.isPlusOne,
       rsvpStatus: g.rsvpStatus,
-      dietaryNotes: g.dietaryNotes,
     })),
     contact: { email: inv.contactEmail, phone: inv.contactPhone },
     deadline,
@@ -259,7 +258,6 @@ export function invitationRoutes(deps: InvitationDeps) {
           .update(guests)
           .set({
             rsvpStatus: a.attending ? "confirmed" : "declined",
-            dietaryNotes: a.attending ? (a.dietaryNotes ?? null) : null,
             respondedAt: moment,
           })
           .where(eq(guests.id, id));

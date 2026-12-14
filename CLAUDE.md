@@ -212,3 +212,11 @@ pos_subida() {     # em todo deploy e atualização
   o SSL gratuito da Cloudflare cobre `*.artzan.tech`, mas não `*.<nome>.artzan.tech`.
 - DNS na Hostinger (hPanel → Domínios → artzan.tech → DNS): registro A com o nome do
   subdomínio apontando para o IP da VPS, TTL 300. Não crie AAAA.
+
+
+## Entendimento do código
+- Este projeto tem um grafo do graphify em graphify-out/.
+- Para qualquer pergunta sobre arquitetura, fluxo ou "onde fica X", consulte
+  primeiro o grafo (GRAPH_REPORT.md, /graphify query, path, explain) antes de
+  usar grep ou ler arquivos.
+- Se o grafo estiver desatualizado em relação ao código, rode /graphify . --update.

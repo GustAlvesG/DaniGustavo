@@ -158,14 +158,13 @@ describe("PUT /api/invitations/{token}/rsvp", () => {
 
     const confirm = await put(quintanilha, {
       guests: [
-        { id: a!.id, attending: true, dietaryNotes: "Sem glúten" },
+        { id: a!.id, attending: true },
         { id: b!.id, attending: false },
       ],
     });
     expect(confirm.status).toBe(200);
     const confirmed = RsvpResponse.parse(await confirm.json()).invitation;
     expect(confirmed.guests.map((g) => g.rsvpStatus)).toEqual(["confirmed", "declined"]);
-    expect(confirmed.guests[0]?.dietaryNotes).toBe("Sem glúten");
 
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]?.to).toBe("zelia@exemplo.com");
@@ -185,7 +184,6 @@ describe("PUT /api/invitations/{token}/rsvp", () => {
     expect(change.status).toBe(200);
     const { body: changed } = await getInvitation(quintanilha);
     expect(changed?.guests.map((g) => g.rsvpStatus)).toEqual(["confirmed", "confirmed"]);
-    expect(changed?.guests[0]?.dietaryNotes).toBeNull();
 
     // Recusar tudo.
     const decline = await put(quintanilha, {
@@ -202,7 +200,49 @@ describe("PUT /api/invitations/{token}/rsvp", () => {
     const logs = await db.select().from(rsvpLogs).where(eq(rsvpLogs.invitationId, inv!.id));
     expect(logs).toHaveLength(3);
     expect(logs[0]?.ip).toMatch(/^10\.0\.0\./);
-    expect(JSON.stringify(logs[0]?.payload)).toContain("Sem glúten");
+  });
+
+  it("preserva dietary_notes já gravado ao reenviar o RSVP, mesmo com cliente antigo mandando o campo", async () => {
+    const token = await makeInvitation(db, {
+      label: "Lúcia Notas",
+      names: [{ name: "Lúcia Notas" }, { name: "Davi Notas" }],
+    });
+    const [inv] = await db.select().from(invitations).where(eq(invitations.token, token));
+    const [lucia, davi] = await db
+      .select()
+      .from(guests)
+      .where(eq(guests.invitationId, inv!.id))
+      .orderBy(guests.id);
+    await db.update(guests).set({ dietaryNotes: "Sem glúten" }).where(eq(guests.id, lucia!.id));
+    await db
+      .update(guests)
+      .set({ dietaryNotes: "Alergia a camarão" })
+      .where(eq(guests.id, davi!.id));
+
+    const notes = async () =>
+      (
+        await db.select().from(guests).where(eq(guests.invitationId, inv!.id)).orderBy(guests.id)
+      ).map((g) => g.dietaryNotes);
+
+    const first = await put(token, {
+      guests: [
+        { id: lucia!.id, attending: true },
+        { id: davi!.id, attending: false },
+      ],
+    });
+    expect(first.status).toBe(200);
+    expect(await notes()).toEqual(["Sem glúten", "Alergia a camarão"]);
+
+    // Página aberta antes da mudança: ainda manda o campo; sem erro, e o valor novo é ignorado.
+    const legacy = await put(token, {
+      guests: [
+        { id: lucia!.id, attending: true, dietaryNotes: "Outra coisa" },
+        { id: davi!.id, attending: true, dietaryNotes: null },
+      ],
+    });
+    expect(legacy.status).toBe(200);
+    expect(await notes()).toEqual(["Sem glúten", "Alergia a camarão"]);
+    expect(JSON.stringify(RsvpResponse.parse(await legacy.json()))).not.toContain("dietary");
   });
 
   it("envia exatamente um e-mail por RSVP bem-sucedido", async () => {

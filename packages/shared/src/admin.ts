@@ -46,7 +46,6 @@ export const AdminGuestInput = z.object({
   isChild: z.boolean().default(false),
   ageRange: AgeRange.nullable().default(null),
   rsvpStatus: RsvpStatus.default("pending"),
-  dietaryNotes: optionalText(500, "Restrição alimentar"),
   phone: optionalText(32, "Telefone"),
   email: z.preprocess(
     blankToNull,
@@ -109,7 +108,6 @@ export interface AdminGuest {
   ageRange: AgeRange | null;
   isPlusOne: boolean;
   rsvpStatus: RsvpStatus;
-  dietaryNotes: string | null;
   phone: string | null;
   email: string | null;
   respondedAt: string | null;

@@ -27,9 +27,6 @@ export function ClosedSummary({
             <dd className="text-base text-ink">
               {STATUS_TEXT[g.rsvpStatus]}
               {g.isPlusOne ? ", como acompanhante" : ""}
-              {g.rsvpStatus === "confirmed" && g.dietaryNotes ? (
-                <span className="block text-sm text-ink-soft">Restrição: {g.dietaryNotes}</span>
-              ) : null}
             </dd>
           </div>
         ))}

@@ -104,6 +104,9 @@ export function GiftList({
         ref={dialogRef}
         className={styles.dialog}
         aria-labelledby="presente-titulo"
+        // O Lenis captura a roda na janela e rolaria a página de baixo; este atributo
+        // o faz ignorar a roda aqui (vale também no fundo escuro, que tem o dialog como alvo).
+        data-lenis-prevent
         onClose={() => setChosen(null)}
         // Clique no fundo escuro fecha (o <dialog> ocupa só o cartão).
         onClick={(e) => {

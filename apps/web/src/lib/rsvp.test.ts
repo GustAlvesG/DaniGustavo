@@ -19,7 +19,6 @@ const guest = (id: number, name: string, over: Partial<Invitation["guests"][numb
   ageRange: null,
   isPlusOne: false,
   rsvpStatus: "pending" as const,
-  dietaryNotes: null,
   ...over,
 });
 
@@ -36,10 +35,10 @@ const invitation = (over: Partial<Invitation> = {}): Invitation => ({
 });
 
 describe("initialValues", () => {
-  it("pré-preenche respostas, restrições, acompanhante e contato", () => {
+  it("pré-preenche respostas, acompanhante e contato", () => {
     const inv = invitation({
       guests: [
-        guest(1, "Ana Teste", { rsvpStatus: "confirmed", dietaryNotes: "Sem glúten" }),
+        guest(1, "Ana Teste", { rsvpStatus: "confirmed" }),
         guest(2, "Beto Teste", { rsvpStatus: "declined" }),
         guest(3, "Cris Dias", { isPlusOne: true, rsvpStatus: "confirmed" }),
       ],
@@ -47,8 +46,8 @@ describe("initialValues", () => {
     });
     expect(initialValues(inv)).toEqual({
       guests: [
-        { id: 1, attending: "yes", dietaryNotes: "Sem glúten" },
-        { id: 2, attending: "no", dietaryNotes: "" },
+        { id: 1, attending: "yes" },
+        { id: 2, attending: "no" },
       ],
       plusOneName: "Cris Dias",
       email: "ana@exemplo.com",
@@ -77,12 +76,12 @@ describe("plusOneAvailable", () => {
 });
 
 describe("toRsvpRequest", () => {
-  it("manda o estado final: restrição só de quem vai, contato vazio vira null", () => {
+  it("manda o estado final: contato vazio vira null", () => {
     const req = toRsvpRequest(
       {
         guests: [
-          { id: 1, attending: "yes", dietaryNotes: "  Vegetariana " },
-          { id: 2, attending: "no", dietaryNotes: "esquecida" },
+          { id: 1, attending: "yes" },
+          { id: 2, attending: "no" },
         ],
         plusOneName: "  ",
         email: " ana@exemplo.com ",
@@ -93,8 +92,8 @@ describe("toRsvpRequest", () => {
     );
     expect(req).toEqual({
       guests: [
-        { id: 1, attending: true, dietaryNotes: "Vegetariana" },
-        { id: 2, attending: false, dietaryNotes: null },
+        { id: 1, attending: true },
+        { id: 2, attending: false },
       ],
       plusOneName: null,
       contact: { email: "ana@exemplo.com", phone: null },
@@ -106,8 +105,8 @@ describe("toRsvpRequest", () => {
     const req = toRsvpRequest(
       {
         guests: [
-          { id: 1, attending: "no", dietaryNotes: "" },
-          { id: 2, attending: "no", dietaryNotes: "" },
+          { id: 1, attending: "no" },
+          { id: 2, attending: "no" },
         ],
         plusOneName: "Cris Dias",
         email: "",
@@ -124,8 +123,8 @@ describe("toRsvpRequest", () => {
     const req = toRsvpRequest(
       {
         guests: [
-          { id: 1, attending: "yes", dietaryNotes: "" },
-          { id: 2, attending: "no", dietaryNotes: "" },
+          { id: 1, attending: "yes" },
+          { id: 2, attending: "no" },
         ],
         plusOneName: "Cris Dias",
         email: "",

@@ -12,13 +12,19 @@ import {
 describe("RsvpRequest", () => {
   it("aceita resposta mínima e normaliza campos vazios", () => {
     const parsed = RsvpRequest.parse({
-      guests: [{ id: 1, attending: true, dietaryNotes: "  " }],
+      guests: [{ id: 1, attending: true }],
       plusOneName: "",
       contact: { email: "", phone: "" },
     });
-    expect(parsed.guests[0]?.dietaryNotes).toBeNull();
     expect(parsed.plusOneName).toBeNull();
     expect(parsed.contact).toEqual({ email: null, phone: null });
+  });
+
+  it("ignora dietaryNotes de clientes antigos, sem erro e sem repassar o campo", () => {
+    const parsed = RsvpRequest.parse({
+      guests: [{ id: 1, attending: true, dietaryNotes: "Vegano" }],
+    });
+    expect(parsed.guests[0]).toEqual({ id: 1, attending: true });
   });
 
   it("recusa e-mail inválido com mensagem em pt-BR", () => {
@@ -84,7 +90,6 @@ describe("lado opcional", () => {
           ageRange: null,
           isPlusOne: false,
           rsvpStatus: "pending",
-          dietaryNotes: null,
         },
       ],
       contact: { email: null, phone: null },

@@ -6,6 +6,7 @@ import {
   eq,
   giftOrders,
   gifts,
+  guests,
   inArray,
   invitations,
   messages,
@@ -183,7 +184,7 @@ describe("convites", () => {
         side: "dani",
         maxGuests: 3,
         guests: [
-          { name: "Ana Teste", rsvpStatus: "confirmed", dietaryNotes: "Sem glúten" },
+          { name: "Ana Teste", rsvpStatus: "confirmed" },
           { name: "Bia Teste", isChild: true, ageRange: "3-7" },
         ],
       }),
@@ -293,6 +294,28 @@ describe("convites", () => {
     expect(await res.json()).toMatchObject({ invitation: { id: inv.id }, responses: [] });
   });
 
+  it("salvar o convite pelo painel preserva dietary_notes já gravado", async () => {
+    const guestId = inv.guests[0]!.id;
+    await db.update(guests).set({ dietaryNotes: "Sem glúten" }).where(eq(guests.id, guestId));
+    const res = await admin(`/invitations/${inv.id}`, {
+      method: "PUT",
+      body: json({
+        label: inv.label,
+        side: "dani",
+        maxGuests: 3,
+        // Cliente antigo ainda manda o campo: é ignorado, sem erro.
+        guests: [
+          { id: guestId, name: "Ana Teste", rsvpStatus: "confirmed", dietaryNotes: "Outra coisa" },
+          { id: inv.guests[1]!.id, name: "Bia Teste", isChild: true, ageRange: "3-7" },
+        ],
+      }),
+    });
+    expect(res.status).toBe(200);
+    const [row] = await db.select().from(guests).where(eq(guests.id, guestId));
+    expect(row?.dietaryNotes).toBe("Sem glúten");
+    expect(JSON.stringify(await res.json())).not.toContain("dietary");
+  });
+
   it("exporta CSV dos confirmados para o buffet", async () => {
     await admin(`/invitations/${inv.id}`, {
       method: "PUT",
@@ -305,7 +328,6 @@ describe("convites", () => {
             id: inv.guests[0]!.id,
             name: "Ana Teste",
             rsvpStatus: "confirmed",
-            dietaryNotes: "Sem glúten",
           },
         ],
       }),
@@ -616,7 +638,7 @@ describe("funções puras", () => {
         { guests: [{ id: 1, attending: true, dietaryNotes: "Vegano" }], plusOneName: "Léo" },
         new Map([[1, "Ana"]]),
       ),
-    ).toEqual(["Ana: vai (restrição: Vegano)", "Acompanhante: Léo"]);
+    ).toEqual(["Ana: vai", "Acompanhante: Léo"]);
   });
 
   it("slug e tipo de imagem", () => {

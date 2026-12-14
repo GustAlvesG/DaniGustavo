@@ -25,7 +25,6 @@ export async function apiInvitation(token: string) {
       name: string;
       isPlusOne: boolean;
       rsvpStatus: "pending" | "confirmed" | "declined";
-      dietaryNotes: string | null;
     }[];
   };
 }

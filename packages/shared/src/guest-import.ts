@@ -69,12 +69,6 @@ export const IMPORT_COLUMNS: readonly ImportColumn[] = [
     aliases: ["máximo de pessoas", "maximo", "max"],
     help: "Máximo de pessoas do convite (vazio = número de convidados, +1 se aceita acompanhante).",
   },
-  {
-    key: "restricao_alimentar",
-    required: false,
-    aliases: ["restrição", "restricoes", "restrições alimentares"],
-    help: "Opcional. Alergia é dado de saúde: usado só pelo buffet.",
-  },
 ];
 
 /** Limites do arquivo de importação. */
@@ -89,7 +83,6 @@ export interface ImportGuestPreview {
   ageRange: AgeRange | null;
   phone: string | null;
   email: string | null;
-  dietaryNotes: string | null;
 }
 
 export interface ImportInvitationPreview {

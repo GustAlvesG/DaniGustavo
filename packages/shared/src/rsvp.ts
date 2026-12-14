@@ -17,7 +17,6 @@ export const InvitationGuest = z.object({
   /** Acompanhante (+1) informado pelo próprio convidado. */
   isPlusOne: z.boolean(),
   rsvpStatus: RsvpStatus,
-  dietaryNotes: z.string().nullable(),
 });
 export type InvitationGuest = z.infer<typeof InvitationGuest>;
 
@@ -40,16 +39,6 @@ const emptyToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? 
 export const RsvpGuestAnswer = z.object({
   id: z.number().int().positive({ error: "Convidado inválido." }),
   attending: z.boolean({ error: "Diga se cada convidado vai ou não." }),
-  /** Dado sensível (saúde): opcional, só o buffet usa. */
-  dietaryNotes: z.preprocess(
-    emptyToNull,
-    z
-      .string()
-      .trim()
-      .max(500, { error: "Restrição alimentar: use até 500 caracteres." })
-      .nullable()
-      .optional(),
-  ),
 });
 export type RsvpGuestAnswer = z.infer<typeof RsvpGuestAnswer>;
 

@@ -62,7 +62,6 @@ interface ParsedRow {
   email: string | null;
   plusOne: boolean;
   maxGuests: number | null;
-  dietaryNotes: string | null;
   errors: string[];
   warnings: string[];
   raw: { side: string; type: string };
@@ -139,11 +138,6 @@ function parseRow(line: number, get: (k: ColumnKey) => string): ParsedRow {
     } else maxGuests = n;
   }
 
-  const dietaryNotes = get("restricao_alimentar") || null;
-  if (dietaryNotes && dietaryNotes.length > 500) {
-    errors.push("Restrição alimentar: use até 500 caracteres.");
-  }
-
   return {
     line,
     invitation,
@@ -155,7 +149,6 @@ function parseRow(line: number, get: (k: ColumnKey) => string): ParsedRow {
     email,
     plusOne,
     maxGuests,
-    dietaryNotes,
     errors,
     warnings,
     raw: { side: sideRaw, type: typeRaw },
@@ -312,7 +305,6 @@ export function planImport(
         ageRange: r.ageRange,
         phone: r.phone,
         email: r.email,
-        dietaryNotes: r.dietaryNotes,
       })),
       duplicate: !!dup,
     };
@@ -331,7 +323,6 @@ export function planImport(
           name: g.name,
           isChild: g.isChild,
           ageRange: g.ageRange,
-          dietaryNotes: g.dietaryNotes,
           phone: g.phone,
           email: g.email,
         })),
@@ -413,7 +404,6 @@ export async function applyImport(
           isChild: g.isChild,
           ageRange: g.isChild ? g.ageRange : null,
           rsvpStatus: "pending" as const,
-          dietaryNotes: g.dietaryNotes,
           phone: g.phone,
           email: g.email,
           createdAt: moment,

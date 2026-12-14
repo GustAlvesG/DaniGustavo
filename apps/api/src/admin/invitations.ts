@@ -42,7 +42,6 @@ function guestDto(g: GuestRow): AdminGuest {
     ageRange: g.ageRange,
     isPlusOne: g.isPlusOne,
     rsvpStatus: g.rsvpStatus,
-    dietaryNotes: g.dietaryNotes,
     phone: g.phone,
     email: g.email,
     respondedAt: iso(g.respondedAt),
@@ -97,16 +96,14 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 /** Resumo legível de uma resposta de RSVP (o payload guardado em rsvp_logs, sem o IP). */
 export function describeRsvp(payload: unknown, names: Map<number, string>): string[] {
   const p = (payload ?? {}) as {
-    guests?: { id?: number; attending?: boolean; dietaryNotes?: string | null }[];
+    guests?: { id?: number; attending?: boolean }[];
     plusOneName?: string | null;
     contact?: { email?: string | null; phone?: string | null };
   };
   const lines: string[] = [];
   for (const g of p.guests ?? []) {
     const name = (g.id !== undefined && names.get(g.id)) || "Convidado removido";
-    let line = `${name}: ${g.attending ? "vai" : "não vai"}`;
-    if (g.dietaryNotes) line += ` (restrição: ${g.dietaryNotes})`;
-    lines.push(line);
+    lines.push(`${name}: ${g.attending ? "vai" : "não vai"}`);
   }
   if (p.plusOneName) lines.push(`Acompanhante: ${p.plusOneName}`);
   if (p.contact?.email || p.contact?.phone) {
@@ -170,7 +167,6 @@ export function adminInvitationRoutes(deps: AdminDeps) {
         "Situação",
         "Adulto/criança",
         "Faixa etária",
-        "Restrição alimentar",
         "Telefone",
         "E-mail",
       ],
@@ -185,7 +181,6 @@ export function adminInvitationRoutes(deps: AdminDeps) {
           STATUS_LABEL[g.rsvpStatus],
           g.isChild ? "Criança" : "Adulto",
           g.ageRange ? (AGE_LABEL[g.ageRange] ?? g.ageRange) : "",
-          g.dietaryNotes,
           g.phone ?? inv.contactPhone,
           g.email ?? inv.contactEmail,
         ]);
@@ -241,7 +236,6 @@ export function adminInvitationRoutes(deps: AdminDeps) {
           isChild: g.isChild,
           ageRange: g.isChild ? g.ageRange : null,
           rsvpStatus: g.rsvpStatus,
-          dietaryNotes: g.dietaryNotes,
           phone: g.phone,
           email: g.email,
           respondedAt: g.rsvpStatus === "pending" ? null : moment,
@@ -286,7 +280,6 @@ export function adminInvitationRoutes(deps: AdminDeps) {
           isChild: g.isChild,
           ageRange: g.isChild ? g.ageRange : null,
           rsvpStatus: g.rsvpStatus,
-          dietaryNotes: g.dietaryNotes,
           phone: g.phone,
           email: g.email,
         };

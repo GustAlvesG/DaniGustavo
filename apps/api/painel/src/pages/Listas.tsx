@@ -108,13 +108,7 @@ export function Listas({ kind: raw }: { kind: string }) {
                             <span className="box" aria-label="Chegou?" />
                           </td>
                         ) : (
-                          <td key={j}>
-                            {list.columns[j] === "Restrição alimentar" && cell ? (
-                              <strong>{cell}</strong>
-                            ) : (
-                              cell
-                            )}
-                          </td>
+                          <td key={j}>{cell}</td>
                         ),
                       )}
                     </tr>

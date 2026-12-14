@@ -14,8 +14,7 @@ import {
 
 const enc = new TextEncoder();
 const EXEMPLO = join(import.meta.dirname, "..", "..", "..", "docs", "exemplos");
-const HEADER =
-  "convite;lado;nome;tipo;faixa_etaria;telefone;email;acompanhante;max_pessoas;restricao_alimentar";
+const HEADER = "convite;lado;nome;tipo;faixa_etaria;telefone;email;acompanhante;max_pessoas";
 
 describe("CSV", () => {
   it("separador ; ou , e aspas com quebra de linha", () => {
@@ -108,7 +107,7 @@ describe("planImport", () => {
   it("agrupa por convite, deduz máximo, acompanhante e contato", () => {
     const { preview, create } = plan(
       `${HEADER}\nFamília Silva;Dani;Ana Silva;adulto;;(24) 99999-0001;ANA@exemplo.com;sim;;\n` +
-        "família  silva;dani;Lia Silva;Criança;3 a 7 anos;;;;;Sem lactose\n",
+        "família  silva;dani;Lia Silva;Criança;3 a 7 anos;;;;\n",
     );
     expect(preview.errorCount).toBe(0);
     expect(create).toHaveLength(1);
@@ -121,11 +120,7 @@ describe("planImport", () => {
       contactPhone: "(24) 99999-0001",
       contactEmail: "ana@exemplo.com",
     });
-    expect(inv.guests[1]).toMatchObject({
-      isChild: true,
-      ageRange: "3-7",
-      dietaryNotes: "Sem lactose",
-    });
+    expect(inv.guests[1]).toMatchObject({ isChild: true, ageRange: "3-7" });
   });
 
   it("aponta erros linha a linha em pt-BR", () => {
@@ -213,6 +208,15 @@ describe("planImport", () => {
     ).preview;
     expect(p.errorCount).toBe(0);
     expect(p.warnings).toContain("Coluna “Cor favorita” não reconhecida: foi ignorada.");
+    // Planilha antiga, com a coluna restricao_alimentar: ignorada com aviso, sem erro nem gravação.
+    const old = plan(
+      `${HEADER};restricao_alimentar\nFamília Silva;Dani;Ana Silva;adulto;;;;;;Alergia a camarão\n`,
+    );
+    expect(old.preview.errorCount).toBe(0);
+    expect(old.preview.warnings).toContain(
+      "Coluna “restricao_alimentar” não reconhecida: foi ignorada.",
+    );
+    expect(JSON.stringify(old.create)).not.toContain("camarão");
     expect(plan(HEADER).preview.fileError).toMatch(/só tem o cabeçalho/);
   });
 

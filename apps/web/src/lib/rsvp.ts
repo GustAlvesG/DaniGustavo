@@ -16,7 +16,6 @@ export type Answer = "yes" | "no" | "";
 export type GuestFormValue = {
   id: number;
   attending: Answer;
-  dietaryNotes: string;
 };
 
 export type RsvpFormValues = {
@@ -47,7 +46,6 @@ export function initialValues(invitation: Invitation): RsvpFormValues {
     guests: namedGuests(invitation).map((g) => ({
       id: g.id,
       attending: answerFromStatus(g.rsvpStatus),
-      dietaryNotes: g.dietaryNotes ?? "",
     })),
     plusOneName: plusOneGuest(invitation)?.name ?? "",
     email: invitation.contact.email ?? "",
@@ -83,7 +81,6 @@ export function toRsvpRequest(values: RsvpFormValues, invitation: Invitation): R
     guests: values.guests.map((g) => ({
       id: g.id,
       attending: g.attending === "yes",
-      dietaryNotes: g.attending === "yes" ? clean(g.dietaryNotes) : null,
     })),
     plusOneName: plusOne,
     contact: { email: clean(values.email), phone: clean(values.phone) },
@@ -103,8 +100,6 @@ export function check(schema: z.ZodType, value: unknown): string | true {
 
 export const validateEmail = (value: string) => check(contactShape.email, value);
 export const validatePhone = (value: string) => check(contactShape.phone, value);
-export const validateDietary = (value: string) =>
-  check(RsvpRequest.shape.guests.element.shape.dietaryNotes, value);
 export const validatePlusOneName = (value: string) => check(RsvpRequest.shape.plusOneName, value);
 
 export function validateAnswer(value: Answer, name: string): string | true {

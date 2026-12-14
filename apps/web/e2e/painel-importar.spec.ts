@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /*
  * Painel: importar os 50 convidados do CSV de exemplo → ver convites → exportar a lista do
- * buffet (com restrição) → página de impressão dos QR. Os convites do exemplo são apagados
+ * buffet → página de impressão dos QR. Os convites do exemplo são apagados
  * pela própria API do painel antes e depois. Screenshots em .screenshots/fase5b/.
  */
 
@@ -69,8 +69,7 @@ test("importar 50 convidados → buffet → QR para impressão", async ({ page }
   await shot(page, "importar");
 
   // Arquivo com erros: prévia linha a linha, sem botão de importar
-  const header =
-    "convite;lado;nome;tipo;faixa_etaria;telefone;email;acompanhante;max_pessoas;restricao_alimentar";
+  const header = "convite;lado;nome;tipo;faixa_etaria;telefone;email;acompanhante;max_pessoas";
   await page.locator('input[type="file"]').setInputFiles({
     name: "com-erros.csv",
     mimeType: "text/csv",
@@ -111,7 +110,7 @@ test("importar 50 convidados → buffet → QR para impressão", async ({ page }
     page.getByText("O convite “Família Andrade” já existe no painel", { exact: false }),
   ).toBeVisible();
 
-  // Ver convites e confirmar uma criança com alergia
+  // Ver convites e confirmar uma família
   await page.getByRole("link", { name: "← Convites" }).click();
   for (const label of EXAMPLE_LABELS) {
     await expect(page.getByRole("link", { name: new RegExp(label) })).toBeVisible();
@@ -131,17 +130,19 @@ test("importar 50 convidados → buffet → QR para impressão", async ({ page }
   // Lista do buffet: tela, CSV e versão para imprimir
   await page.goto(`${painelUrl}#/convites/listas/buffet`);
   await expect(page.getByRole("heading", { name: "Lista do buffet" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Alergia a amendoim" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Theo Andrade" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Restrição alimentar" })).toHaveCount(0);
   const csv = await page.request.get(`${apiBase}/invitations/lists/buffet.csv`);
   const text = await csv.text();
-  expect(text).toContain("Convidado;Convite;Adulto/criança;Faixa etária;Restrição alimentar");
-  expect(text).toContain("Theo Andrade;Família Andrade;Criança;3 a 7 anos;Alergia a amendoim");
+  expect(text).toContain("Convidado;Convite;Adulto/criança;Faixa etária");
+  expect(text).toContain("Theo Andrade;Família Andrade;Criança;3 a 7 anos");
+  expect(text).not.toContain("Restrição");
   await shot(page, "lista-buffet");
   await page.getByRole("link", { name: "Portaria" }).click();
   await expect(page.getByRole("heading", { name: "Lista da portaria" })).toBeVisible();
-  await expect(page.getByText("Alergia a amendoim")).toHaveCount(0);
+  await expect(page.getByText("Theo Andrade")).toBeVisible();
   await page.getByRole("link", { name: "Cerimonial" }).click();
-  await expect(page.getByRole("cell", { name: "Alergia a amendoim" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Theo Andrade" })).toBeVisible();
   await shot(page, "lista-cerimonial");
   await page.emulateMedia({ media: "print" });
   await page.setViewportSize({ width: 794, height: 1123 });

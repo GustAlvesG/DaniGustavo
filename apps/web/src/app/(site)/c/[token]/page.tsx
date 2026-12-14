@@ -93,8 +93,8 @@ async function InvitationView({ params }: { params: PageProps<"/c/[token]">["par
           <RsvpForm token={token} invitation={invitation} />
         )}
         <p className="max-w-[56ch] border-t border-line-soft pt-6 text-sm text-ink-soft">
-          Privacidade: guardamos presença, contato e restrições alimentares só para organizar a
-          festa, e apagamos esses dados depois do casamento.
+          Privacidade: guardamos presença e contato só para organizar a festa, e apagamos esses
+          dados depois do casamento.
         </p>
       </FormCard>
     </div>

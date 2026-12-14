@@ -312,7 +312,6 @@ export function ConviteDetalhe({ id }: { id: number }) {
                 <th scope="col">Nome</th>
                 <th scope="col">Resposta</th>
                 <th scope="col">Idade</th>
-                <th scope="col">Restrição alimentar</th>
               </tr>
             </thead>
             <tbody>
@@ -338,7 +337,6 @@ export function ConviteDetalhe({ id }: { id: number }) {
                       "Adulto"
                     )}
                   </td>
-                  <td>{g.dietaryNotes ? `Restrição: ${g.dietaryNotes}` : ""}</td>
                 </tr>
               ))}
             </tbody>
@@ -416,7 +414,6 @@ interface GuestDraft {
   isChild: boolean;
   ageRange: AgeRange | "";
   rsvpStatus: RsvpStatus;
-  dietaryNotes: string;
   phone: string;
   email: string;
   isPlusOne?: boolean;
@@ -429,7 +426,6 @@ const emptyGuest = (): GuestDraft => ({
   isChild: false,
   ageRange: "",
   rsvpStatus: "pending",
-  dietaryNotes: "",
   phone: "",
   email: "",
 });
@@ -469,7 +465,6 @@ export function ConviteForm({ id }: { id?: number }) {
         isChild: g.isChild,
         ageRange: g.ageRange ?? "",
         rsvpStatus: g.rsvpStatus,
-        dietaryNotes: g.dietaryNotes ?? "",
         phone: g.phone ?? "",
         email: g.email ?? "",
         isPlusOne: g.isPlusOne,
@@ -494,7 +489,6 @@ export function ConviteForm({ id }: { id?: number }) {
         isChild: g.isChild,
         ageRange: g.isChild && g.ageRange ? g.ageRange : null,
         rsvpStatus: g.rsvpStatus,
-        dietaryNotes: g.dietaryNotes,
         phone: g.phone,
         email: g.email,
       })),
@@ -646,17 +640,6 @@ export function ConviteForm({ id }: { id?: number }) {
                 </Field>
               )}
             </div>
-            <Field
-              label="Restrição alimentar"
-              hint="Só o buffet usa esta informação."
-              className="span-2"
-            >
-              <input
-                value={g.dietaryNotes}
-                onChange={(e) => update(g.key, { dietaryNotes: e.target.value })}
-                maxLength={500}
-              />
-            </Field>
             <Field label="Telefone">
               <input
                 type="tel"

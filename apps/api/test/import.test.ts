@@ -16,15 +16,14 @@ const password = "senha-de-teste-123";
 const userId = ulid();
 let cookie = "";
 
-const HEADER =
-  "convite;lado;nome;tipo;faixa_etaria;telefone;email;acompanhante;max_pessoas;restricao_alimentar";
+const HEADER = "convite;lado;nome;tipo;faixa_etaria;telefone;email;acompanhante;max_pessoas";
 const CSV =
   `\uFEFF${HEADER}\r\n` +
-  `Família Import ${run};Dani;Ana Import ${run};adulto;;(24) 99999-0001;ana@exemplo.com;sim;;Alergia a camarão\r\n` +
-  `Família Import ${run};Dani;Lia Import ${run};criança;3-7;;;;;\r\n` +
-  `Amigo Import ${run};Gustavo;Rui Import ${run};;;;;;;Vegetariano\r\n` +
+  `Família Import ${run};Dani;Ana Import ${run};adulto;;(24) 99999-0001;ana@exemplo.com;sim;\r\n` +
+  `Família Import ${run};Dani;Lia Import ${run};criança;3-7;;;;\r\n` +
+  `Amigo Import ${run};Gustavo;Rui Import ${run};;;;;;\r\n` +
   // Sem lado e criança sem faixa etária: importa, com aviso na prévia.
-  `Sem Lado Import ${run};;Téo Import ${run};criança;;;;;;\r\n`;
+  `Sem Lado Import ${run};;Téo Import ${run};criança;;;;;\r\n`;
 
 const upload = (path: string, body: string | Uint8Array, name = "convidados.csv") => {
   const form = new FormData();
@@ -194,42 +193,32 @@ describe("listas", () => {
       );
   });
 
-  it("buffet com restrições e totais", async () => {
+  it("buffet com totais por faixa etária", async () => {
     const res = await get("/invitations/lists/buffet");
     const { list } = (await res.json()) as { list: GuestList };
-    expect(list.columns).toContain("Restrição alimentar");
-    expect(list.rows).toContainEqual([
-      `Ana Import ${run}`,
-      `Família Import ${run}`,
-      "Adulto",
-      "",
-      "Alergia a camarão",
-    ]);
+    expect(list.columns).toEqual(["Convidado", "Convite", "Adulto/criança", "Faixa etária"]);
+    expect(list.rows).toContainEqual([`Ana Import ${run}`, `Família Import ${run}`, "Adulto", ""]);
     expect(list.rows).toContainEqual([
       `Lia Import ${run}`,
       `Família Import ${run}`,
       "Criança",
       "3 a 7 anos",
-      "",
     ]);
-    expect(list.summary.map((s) => s.label)).toContain("Com restrição");
+    expect(list.summary.map((s) => s.label)).not.toContain("Com restrição");
     // Criança sem faixa etária: aparece como "Não informada", com total e aviso próprios.
     expect(list.rows).toContainEqual([
       `Téo Import ${run}`,
       `Sem Lado Import ${run}`,
       "Criança",
       "Não informada",
-      "",
     ]);
     expect(list.summary.map((s) => s.label)).toContain("Crianças sem faixa etária");
     expect(list.warning).toMatch(/sem faixa etária/);
   });
 
-  it("cerimonial (CSV) com restrição e telefone; portaria sem dados de saúde", async () => {
+  it("cerimonial (CSV) com telefone; portaria sem telefone", async () => {
     const csv = await (await get("/invitations/lists/cerimonial.csv")).text();
-    expect(csv).toContain(
-      `Família Import ${run};Dani;Ana Import ${run};Adulto;;;Alergia a camarão;(24) 99999-0001`,
-    );
+    expect(csv).toContain(`Família Import ${run};Dani;Ana Import ${run};Adulto;;;;(24) 99999-0001`);
     // Convite sem lado: coluna vazia e total "Sem lado".
     expect(csv).toContain(`Sem Lado Import ${run};;Téo Import ${run};Criança;Não informada;`);
     const cer = ((await (await get("/invitations/lists/cerimonial")).json()) as { list: GuestList })
@@ -239,7 +228,7 @@ describe("listas", () => {
     expect(portaria.headers.get("content-disposition")).toContain("lista-portaria.csv");
     const text = await portaria.text();
     expect(text).toContain(`Rui Import ${run};Amigo Import ${run};Adulto;`);
-    expect(text).not.toContain("Vegetariano");
+    expect(text).not.toContain("99999-0001");
     expect((await get("/invitations/lists/outra")).status).toBe(404);
   });
 });

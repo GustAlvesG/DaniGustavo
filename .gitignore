@@ -21,3 +21,5 @@ apps/api/storage/
 
 # Backups gerados por scripts/backup-db.sh na VPS
 backups/
+
+graphify-out/

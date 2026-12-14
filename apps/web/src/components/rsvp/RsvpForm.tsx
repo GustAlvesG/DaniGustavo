@@ -15,7 +15,6 @@ import {
   plusOneAvailable,
   toRsvpRequest,
   validateAnswer,
-  validateDietary,
   validateEmail,
   validatePhone,
   validatePlusOneName,
@@ -25,7 +24,7 @@ import { formatDayMonth } from "@/lib/site";
 
 /*
  * Por que react-hook-form (e não só useActionState): são 3 etapas que
- * compartilham um único estado (respostas, restrições, contato), com
+ * compartilham um único estado (respostas e contato), com
  * validação por etapa e valores pré-preenchidos. O RHF guarda tudo isso e
  * valida com as regras do schema zod do contrato; no fim chamamos a Server
  * Action `submitRsvp` com o corpo pronto.
@@ -76,12 +75,7 @@ export function RsvpForm({ token, invitation }: Props) {
       const fields = named.map((_, i) => `guests.${i}.attending` as const);
       return trigger(canPlusOne ? [...fields, "plusOneName"] : fields);
     }
-    if (step === 1) {
-      const fields = named.flatMap((_, i) =>
-        watched[i]?.attending === "yes" ? [`guests.${i}.dietaryNotes` as const] : [],
-      );
-      return trigger([...fields, "email", "phone"]);
-    }
+    if (step === 1) return trigger(["email", "phone"]);
     return true;
   }
 
@@ -206,27 +200,6 @@ export function RsvpForm({ token, invitation }: Props) {
               </StepShell>
             ) : step === 1 ? (
               <StepShell step={1} focus={navigated}>
-                {attending > 0 ? (
-                  <section className="flex flex-col gap-5" aria-label="Restrições alimentares">
-                    <p className="max-w-[56ch] text-sm text-ink-soft">
-                      Alergias são dados de saúde; usamos só para informar o buffet. Preencher é
-                      opcional.
-                    </p>
-                    {named.map((g, i) =>
-                      watched[i]?.attending === "yes" ? (
-                        <TextField
-                          key={g.id}
-                          label={`Restrição alimentar de ${g.name}`}
-                          optional
-                          hint="Ex.: vegetariano, alergia a camarão."
-                          autoComplete="off"
-                          error={formState.errors.guests?.[i]?.dietaryNotes?.message}
-                          {...register(`guests.${i}.dietaryNotes`, { validate: validateDietary })}
-                        />
-                      ) : null,
-                    )}
-                  </section>
-                ) : null}
                 <section className="flex flex-col gap-5" aria-label="Contato">
                   <p className="max-w-[56ch] text-sm text-ink-soft">
                     Contato é opcional. Com e-mail, enviamos a confirmação da sua resposta.
@@ -359,16 +332,10 @@ function Review({ invitation, values }: { invitation: Invitation; values: RsvpFo
       {named.map((g, i) => {
         const v = values.guests[i];
         const yes = v?.attending === "yes";
-        const notes = yes ? v?.dietaryNotes.trim() : "";
         return (
           <div key={g.id} className="border-t border-line-soft py-3">
             <dt className="text-base font-medium text-ink">{g.name}</dt>
-            <dd className="text-base text-ink">
-              {yes ? "Vai" : "Não vai"}
-              {notes ? (
-                <span className="block text-sm text-ink-soft">Restrição: {notes}</span>
-              ) : null}
-            </dd>
+            <dd className="text-base text-ink">{yes ? "Vai" : "Não vai"}</dd>
           </div>
         );
       })}

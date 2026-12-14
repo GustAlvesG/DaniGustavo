@@ -98,9 +98,8 @@ export function LookupForm({ contact }: { contact: CoupleContact }) {
       </div>
 
       <p className="max-w-[56ch] text-sm text-ink-soft">
-        Privacidade: usamos seu nome só para achar o seu convite. Ao confirmar, guardamos presença,
-        contato e restrições alimentares apenas para organizar a festa, e apagamos esses dados
-        depois do casamento.
+        Privacidade: usamos seu nome só para achar o seu convite. Ao confirmar, guardamos presença e
+        contato apenas para organizar a festa, e apagamos esses dados depois do casamento.
       </p>
     </div>
   );

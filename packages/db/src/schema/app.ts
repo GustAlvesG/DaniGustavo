@@ -64,6 +64,7 @@ export const guests = mysqlTable(
     isPlusOne: boolean("is_plus_one").notNull().default(false),
     rsvpStatus: mysqlEnum("rsvp_status", RSVP_STATUSES).notNull().default("pending"),
     /** Dado sensível (saúde): uso apenas pelo buffet. */
+    // Fora da interface por decisão do casal ("por enquanto"); a coluna fica para não perder dados já gravados.
     dietaryNotes: text("dietary_notes"),
     phone: varchar("phone", { length: 32 }),
     email: varchar("email", { length: 191 }),

@@ -113,12 +113,9 @@ test.describe("RSVP em /c/[token]", () => {
     await next(page, "Detalhes");
     await expect(page.getByRole("heading", { level: 2, name: "Detalhes" })).toBeFocused();
     await expect(page.getByTestId("rsvp-announce")).toContainText("Etapa 2 de 3");
-    await expect(
-      page.getByText("Alergias são dados de saúde; usamos só para informar o buffet."),
-    ).toBeVisible();
-    // Só quem vai tem campo de restrição.
-    await expect(page.getByLabel(/Restrição alimentar de Beto/)).toHaveCount(0);
-    await page.getByLabel(/Restrição alimentar de Ana/).fill("Sem glúten");
+    // O casal tirou a restrição alimentar do convite: só contato nesta etapa.
+    await expect(page.getByLabel(/Restrição alimentar/)).toHaveCount(0);
+    await expect(page.getByText(/Alergias/)).toHaveCount(0);
     await page.getByLabel(/E-mail/).fill("ana@");
     await page.getByRole("button", { name: "Continuar" }).click();
     await expect(page.getByText(/E-mail inválido/)).toBeVisible();
@@ -128,11 +125,11 @@ test.describe("RSVP em /c/[token]", () => {
     await next(page, "Revisão");
     const review = page.getByTestId("rsvp-review");
     await expect(review).toContainText("Ana Confirma");
-    await expect(review).toContainText("Restrição: Sem glúten");
+    await expect(review).not.toContainText("Restrição");
     await expect(review).toContainText("Cris Confirma");
     await page.getByRole("button", { name: "Voltar" }).click(); // voltar mantém as respostas
     await expect(page.getByRole("heading", { level: 2, name: "Detalhes" })).toBeVisible();
-    await expect(page.getByLabel(/Restrição alimentar de Ana/)).toHaveValue("Sem glúten");
+    await expect(page.getByLabel(/E-mail/)).toHaveValue("ana.confirma@exemplo.com");
     await next(page, "Revisão");
 
     await page.getByRole("button", { name: "Confirmar presença" }).click();
@@ -149,11 +146,11 @@ test.describe("RSVP em /c/[token]", () => {
 
     const saved = await apiInvitation(invitation.token);
     expect(saved.contact.email).toBe("ana.confirma@exemplo.com");
-    expect(saved.guests.map((g) => [g.name, g.rsvpStatus, g.dietaryNotes, g.isPlusOne])).toEqual([
-      ["Ana Confirma", "confirmed", "Sem glúten", false],
-      ["Beto Confirma", "declined", null, false],
-      ["Lia Confirma", "confirmed", null, false],
-      ["Cris Confirma", "confirmed", null, true],
+    expect(saved.guests.map((g) => [g.name, g.rsvpStatus, g.isPlusOne])).toEqual([
+      ["Ana Confirma", "confirmed", false],
+      ["Beto Confirma", "declined", false],
+      ["Lia Confirma", "confirmed", false],
+      ["Cris Confirma", "confirmed", true],
     ]);
   });
 
@@ -188,7 +185,6 @@ test.describe("RSVP em /c/[token]", () => {
     await pick(page, "Beto Altera", "Vai");
     await pick(page, "Ana Altera", "Não vai");
     await next(page, "Detalhes");
-    await page.getByLabel(/Restrição alimentar de Beto/).fill("Vegetariano");
     await next(page, "Revisão");
     await page.getByRole("button", { name: "Confirmar presença" }).click();
     const done = page.getByTestId("rsvp-done");
@@ -201,9 +197,9 @@ test.describe("RSVP em /c/[token]", () => {
     await expect(page.getByRole("heading", { level: 2, name: "Quem vai" })).toBeVisible();
 
     const saved = await apiInvitation(invitation.token);
-    expect(saved.guests.map((g) => [g.name, g.rsvpStatus, g.dietaryNotes])).toEqual([
-      ["Ana Altera", "declined", null],
-      ["Beto Altera", "confirmed", "Vegetariano"],
+    expect(saved.guests.map((g) => [g.name, g.rsvpStatus])).toEqual([
+      ["Ana Altera", "declined"],
+      ["Beto Altera", "confirmed"],
     ]);
   });
 
@@ -217,7 +213,6 @@ test.describe("RSVP em /c/[token]", () => {
     await pick(page, "Ana Recusa", "Não vai");
     await pick(page, "Beto Recusa", "Não vai");
     await next(page, "Detalhes");
-    await expect(page.getByLabel(/Restrição alimentar/)).toHaveCount(0);
     await next(page, "Revisão");
     await page.getByRole("button", { name: "Enviar resposta" }).click();
 

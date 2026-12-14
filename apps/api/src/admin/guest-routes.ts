@@ -22,11 +22,10 @@ export const TEMPLATE_ROWS: string[][] = [
     "ana@exemplo.com",
     "não",
     "",
-    "",
   ],
-  ["Família Silva", "Dani", "Bruno Silva", "adulto", "", "", "", "não", "", "Vegetariano"],
-  ["Família Silva", "Dani", "Lia Silva", "criança", "3-7", "", "", "não", "", ""],
-  ["Carlos Souza", "Gustavo", "Carlos Souza", "adulto", "", "(21) 98888-0002", "", "sim", "", ""],
+  ["Família Silva", "Dani", "Bruno Silva", "adulto", "", "", "", "não", ""],
+  ["Família Silva", "Dani", "Lia Silva", "criança", "3-7", "", "", "não", ""],
+  ["Carlos Souza", "Gustavo", "Carlos Souza", "adulto", "", "(21) 98888-0002", "", "sim", ""],
 ];
 
 const tooBig = `O arquivo passa de ${IMPORT_MAX_BYTES / 1024 / 1024} MB. Divida a planilha.`;

@@ -63,6 +63,42 @@ test.describe("lista de presentes", () => {
     await expect(dialog.getByText("O valor mínimo é R$ 10,00.")).toBeVisible();
     await expect(page).toHaveURL(/\/presentes$/);
   });
+
+  test("roda do mouse rola a modal e não a página de baixo", async ({ page }, info) => {
+    // O Lenis só liga em desktop com mouse (min-width 1024).
+    test.skip(info.project.name !== "desktop", "Lenis só roda no desktop");
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await page.goto("/presentes");
+    await expect(page.locator("html")).toHaveClass(/lenis/);
+    await page.evaluate(() => window.scrollTo(0, 150));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+
+    await page
+      .locator('[data-gift="contribuicao-livre"]')
+      .getByRole("button", { name: /Presentear/ })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const corpo = dialog.locator("> div").first();
+    const overflow = await corpo.evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(overflow).toBeGreaterThan(50);
+
+    const scrollY = () => page.evaluate(() => window.scrollY);
+    const antes = await scrollY();
+    const box = (await dialog.boundingBox())!;
+
+    // Roda sobre a modal: rola o corpo dela, a página fica parada.
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(() => corpo.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    expect(await scrollY()).toBe(antes);
+
+    // Roda sobre o fundo escuro: a página também fica parada.
+    await page.mouse.move(10, 250);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(600);
+    expect(await scrollY()).toBe(antes);
+  });
 });
 
 test.describe("pagamento (modo simulado)", () => {

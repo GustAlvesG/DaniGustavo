@@ -236,16 +236,17 @@ na tela inicial.
 - **Início** mostra convites e pessoas confirmados, pendentes e que não vão, quantos adultos e
   crianças (por faixa) vêm, o total arrecadado e o prazo do RSVP.
 - **Convites** tem busca por nome (do convite ou de quem está nele) e filtro por situação. Na
-  página de cada convite aparecem as respostas recebidas pelo site, com data e restrições
-  alimentares.
+  página de cada convite aparecem as respostas recebidas pelo site, com data.
 - **Exportar confirmados (CSV)** (em Convites) baixa a planilha de todas as pessoas confirmadas.
 - **Listas: buffet, cerimonial e portaria** (em Convites; "Baixar lista do buffet" no Início):
   cada aba mostra os confirmados com totais, com **Baixar CSV** (abre no Excel) e **Imprimir ou
   salvar PDF**. Buffet: adulto/criança, faixa etária ("Não informada" quando falta, com total e
-  aviso na tela) e restrição alimentar. Cerimonial: por convite, com lado (vazio e total "Sem
-  lado" quando o convite não tem), acompanhante, restrição e telefone. Portaria: nomes em ordem alfabética com
-  uma caixinha "Chegou", **sem** restrições nem telefone. Restrição alimentar é dado de saúde:
-  repasse só ao buffet (e ao cerimonial, que combina o serviço).
+  aviso na tela). Cerimonial: por convite, com lado (vazio e total "Sem lado" quando o convite
+  não tem), acompanhante e telefone. Portaria: nomes em ordem alfabética com uma caixinha
+  "Chegou", **sem** telefone.
+- **Restrição alimentar** saiu do site e do painel a pedido do casal, por enquanto. Os dados já
+  gravados continuam no banco (coluna `dietary_notes`) e não são apagados nem alterados ao
+  salvar o RSVP ou o convite.
 
 ### Importar convidados de uma planilha
 
@@ -255,18 +256,19 @@ na tela inicial.
 2. Uma linha por pessoa. Colunas (a primeira linha tem os nomes; maiúsculas e acentos não
    importam):
 
-   | Coluna                | Obrigatória | O que preencher                                                                      |
-   | --------------------- | ----------- | ------------------------------------------------------------------------------------ |
-   | `convite`             | sim         | Nome do convite (ex.: Família Silva). Linhas com o mesmo convite viram um convite só |
-   | `lado`                | não         | Dani ou Gustavo; vazio (ou sem a coluna) = sem lado, dá para escolher depois         |
-   | `nome`                | sim         | Nome da pessoa                                                                       |
-   | `tipo`                | não         | adulto ou criança (vazio = adulto)                                                   |
-   | `faixa_etaria`        | não         | Só criança: 0-2, 3-7 ou 8-12. Vazio importa com aviso (complete depois no convite)   |
-   | `telefone`            | não         | Com DDD; o primeiro do convite vira o WhatsApp do convite                            |
-   | `email`               | não         | O primeiro do convite recebe a confirmação da resposta                               |
-   | `acompanhante`        | não         | sim ou não; basta marcar em uma linha do convite                                     |
-   | `max_pessoas`         | não         | Vazio = número de convidados (+1 se aceita acompanhante)                             |
-   | `restricao_alimentar` | não         | Alergia é dado de saúde: só para o buffet                                            |
+   | Coluna         | Obrigatória | O que preencher                                                                      |
+   | -------------- | ----------- | ------------------------------------------------------------------------------------ |
+   | `convite`      | sim         | Nome do convite (ex.: Família Silva). Linhas com o mesmo convite viram um convite só |
+   | `lado`         | não         | Dani ou Gustavo; vazio (ou sem a coluna) = sem lado, dá para escolher depois         |
+   | `nome`         | sim         | Nome da pessoa                                                                       |
+   | `tipo`         | não         | adulto ou criança (vazio = adulto)                                                   |
+   | `faixa_etaria` | não         | Só criança: 0-2, 3-7 ou 8-12. Vazio importa com aviso (complete depois no convite)   |
+   | `telefone`     | não         | Com DDD; o primeiro do convite vira o WhatsApp do convite                            |
+   | `email`        | não         | O primeiro do convite recebe a confirmação da resposta                               |
+   | `acompanhante` | não         | sim ou não; basta marcar em uma linha do convite                                     |
+   | `max_pessoas`  | não         | Vazio = número de convidados (+1 se aceita acompanhante)                             |
+
+   Colunas que o painel não conhece (como a antiga `restricao_alimentar`) são ignoradas, com aviso.
 
 3. Escolha o arquivo: a **prévia** mostra cada linha como "Pronto", "Já existe" ou com os erros
    em português (ex.: "Lado “Noiva” não reconhecido"). Corrija na planilha e escolha de novo;

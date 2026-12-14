@@ -2,8 +2,7 @@ import { asc, eq, guests, invitations, type Database } from "@casamento/db";
 import { GUEST_LIST_KINDS, type GuestList, type GuestListKind } from "@casamento/shared";
 
 /*
- * Listas dos confirmados para os fornecedores. Restrição alimentar é dado de saúde (LGPD):
- * vai para o buffet e o cerimonial (que coordena o serviço), nunca para a portaria.
+ * Listas dos confirmados para os fornecedores: buffet, cerimonial e portaria.
  */
 
 const AGE_LABEL: Record<string, string> = {
@@ -32,7 +31,6 @@ export async function buildGuestList(
       isChild: guests.isChild,
       ageRange: guests.ageRange,
       isPlusOne: guests.isPlusOne,
-      dietaryNotes: guests.dietaryNotes,
       phone: guests.phone,
       label: invitations.label,
       side: invitations.side,
@@ -55,9 +53,9 @@ export async function buildGuestList(
     return {
       kind,
       title: "Lista do buffet",
-      note: "Confirmados com restrições alimentares. Alergia é dado de saúde: use só para preparar o cardápio e não repasse.",
-      columns: ["Convidado", "Convite", "Adulto/criança", "Faixa etária", "Restrição alimentar"],
-      rows: rows.map((g) => [g.name, g.label, type(g), age(g), g.dietaryNotes ?? ""]),
+      note: "Confirmados, com a contagem de adultos e crianças por faixa etária.",
+      columns: ["Convidado", "Convite", "Adulto/criança", "Faixa etária"],
+      rows: rows.map((g) => [g.name, g.label, type(g), age(g)]),
       summary: [
         { label: "Pessoas", value: String(rows.length) },
         { label: "Adultos", value: String(adults) },
@@ -68,7 +66,6 @@ export async function buildGuestList(
         ...(kidsNoAge > 0
           ? [{ label: "Crianças sem faixa etária", value: String(kidsNoAge) }]
           : []),
-        { label: "Com restrição", value: String(rows.filter((g) => g.dietaryNotes).length) },
       ],
       ...(kidsNoAge > 0 && {
         warning:
@@ -85,7 +82,7 @@ export async function buildGuestList(
     return {
       kind,
       title: "Lista do cerimonial",
-      note: "Confirmados por convite, com contato e restrições alimentares (dado de saúde: só para combinar o serviço com o buffet).",
+      note: "Confirmados por convite, com lado, acompanhante e contato.",
       columns: [
         "Convite",
         "Lado",
@@ -93,7 +90,6 @@ export async function buildGuestList(
         "Adulto/criança",
         "Faixa etária",
         "Acompanhante",
-        "Restrição alimentar",
         "Telefone",
       ],
       rows: rows.map((g) => [
@@ -103,7 +99,6 @@ export async function buildGuestList(
         type(g),
         age(g),
         g.isPlusOne ? "Sim" : "",
-        g.dietaryNotes ?? "",
         g.phone ?? g.contactPhone ?? "",
       ]),
       summary: [
@@ -124,7 +119,7 @@ export async function buildGuestList(
   return {
     kind,
     title: "Lista da portaria",
-    note: "Confirmados em ordem alfabética. Sem telefone nem restrições: a portaria só confere nomes.",
+    note: "Confirmados em ordem alfabética. Sem telefone: a portaria só confere nomes.",
     columns: ["Convidado", "Convite", "Adulto/criança", "Chegou"],
     rows: sorted.map((g) => [g.name, g.label, type(g), ""]),
     summary: [
