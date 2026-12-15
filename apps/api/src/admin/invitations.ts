@@ -11,10 +11,14 @@ import {
 } from "@casamento/db";
 import {
   AdminInvitationInput,
+  InvitationBulkInput,
   InvitationStatus,
+  type AdminBulkResult,
   type AdminGuest,
   type AdminInvitation,
   type AdminRsvpLog,
+  type RsvpLogKind,
+  type RsvpLogOrigin,
   type RsvpStatus,
 } from "@casamento/shared";
 import { Hono } from "hono";
@@ -44,6 +48,7 @@ function guestDto(g: GuestRow): AdminGuest {
     rsvpStatus: g.rsvpStatus,
     phone: g.phone,
     email: g.email,
+    dietaryNotes: g.dietaryNotes,
     respondedAt: iso(g.respondedAt),
   };
 }
@@ -62,6 +67,7 @@ function invitationDto(siteUrl: string, inv: InvitationRow, list: GuestRow[]): A
     status: invitationStatus(list),
     link: invitationLink(siteUrl, inv.token),
     guests: list.map(guestDto),
+    createdAt: inv.createdAt.toISOString(),
     updatedAt: inv.updatedAt.toISOString(),
   };
 }
@@ -93,23 +99,77 @@ async function loadOne(db: Database, id: number) {
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** Resumo legível de uma resposta de RSVP (o payload guardado em rsvp_logs, sem o IP). */
+/**
+ * Payload que o painel grava em rsvp_logs (sem IP). O do site não tem `origem`.
+ * `guests` só no tipo "rsvp": os convidados cuja resposta mudou, com a resposta nova.
+ */
+export interface PanelRsvpLog {
+  origem: "painel";
+  tipo: RsvpLogKind;
+  /** Nome do usuário do painel. */
+  por: string;
+  guests?: { id: number; rsvpStatus: RsvpStatus }[];
+}
+
+/** Origem, tipo e autor de um registro de rsvp_logs. */
+export function rsvpLogMeta(payload: unknown): {
+  origem: RsvpLogOrigin;
+  tipo: RsvpLogKind;
+  por: string | null;
+} {
+  const p = (payload ?? {}) as Partial<PanelRsvpLog>;
+  if (p.origem !== "painel") return { origem: "site", tipo: "rsvp", por: null };
+  return {
+    origem: "painel",
+    tipo: p.tipo === "novo-link" ? "novo-link" : "rsvp",
+    por: typeof p.por === "string" ? p.por : null,
+  };
+}
+
+const RSVP_WORD: Record<RsvpStatus, string> = {
+  confirmed: "vai",
+  declined: "não vai",
+  pending: "sem resposta",
+};
+
+/** Resumo legível de um registro de rsvp_logs (resposta do site ou ação do painel, sem IP). */
 export function describeRsvp(payload: unknown, names: Map<number, string>): string[] {
   const p = (payload ?? {}) as {
-    guests?: { id?: number; attending?: boolean }[];
+    origem?: string;
+    tipo?: string;
+    guests?: { id?: number; attending?: boolean; rsvpStatus?: RsvpStatus }[];
     plusOneName?: string | null;
     contact?: { email?: string | null; phone?: string | null };
   };
+  if (p.origem === "painel" && p.tipo === "novo-link") {
+    return ["Link novo gerado: o anterior deixou de funcionar."];
+  }
   const lines: string[] = [];
   for (const g of p.guests ?? []) {
     const name = (g.id !== undefined && names.get(g.id)) || "Convidado removido";
-    lines.push(`${name}: ${g.attending ? "vai" : "não vai"}`);
+    const word =
+      g.rsvpStatus && g.rsvpStatus in RSVP_WORD
+        ? RSVP_WORD[g.rsvpStatus]
+        : g.attending
+          ? "vai"
+          : "não vai";
+    lines.push(`${name}: ${word}`);
   }
   if (p.plusOneName) lines.push(`Acompanhante: ${p.plusOneName}`);
   if (p.contact?.email || p.contact?.phone) {
     lines.push(`Contato: ${[p.contact.email, p.contact.phone].filter(Boolean).join(" · ")}`);
   }
   return lines.length ? lines : ["Resposta sem convidados."];
+}
+
+/** "1,2,3" → Set dos ids válidos; vazio/ausente → null (sem filtro). */
+export function parseIds(raw: string | undefined): Set<number> | null {
+  if (!raw?.trim()) return null;
+  const ids = raw
+    .split(",")
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isInteger(n) && n > 0);
+  return new Set(ids);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -157,8 +217,10 @@ export function adminInvitationRoutes(deps: AdminDeps) {
   });
 
   app.get("/export.csv", async (c) => {
-    const wanted = c.req.query("status") ?? "confirmed";
-    const all = await loadAll(db);
+    const ids = parseIds(c.req.query("ids"));
+    // Exportar os selecionados: todos eles, salvo se pedir uma situação.
+    const wanted = c.req.query("status") ?? (ids ? "all" : "confirmed");
+    const all = (await loadAll(db)).filter(({ inv }) => !ids || ids.has(inv.id));
     const rows: (string | number | null)[][] = [
       [
         "Convidado",
@@ -169,6 +231,7 @@ export function adminInvitationRoutes(deps: AdminDeps) {
         "Faixa etária",
         "Telefone",
         "E-mail",
+        "Restrição alimentar",
       ],
     ];
     for (const { inv, guests: list } of all) {
@@ -183,6 +246,7 @@ export function adminInvitationRoutes(deps: AdminDeps) {
           g.ageRange ? (AGE_LABEL[g.ageRange] ?? g.ageRange) : "",
           g.phone ?? inv.contactPhone,
           g.email ?? inv.contactEmail,
+          g.dietaryNotes,
         ]);
       }
     }
@@ -193,6 +257,25 @@ export function adminInvitationRoutes(deps: AdminDeps) {
     });
   });
 
+  /** Ações em lote: marcar enviado / não enviado ou excluir. */
+  app.post("/bulk", async (c) => {
+    const parsed = InvitationBulkInput.safeParse(await readJson(c));
+    if (!parsed.success) return invalid(c, parsed.error.issues);
+    const { ids, acao } = parsed.data;
+    const where = inArray(invitations.id, ids);
+    const affected = await db.transaction(async (tx) => {
+      const [res] =
+        acao === "excluir"
+          ? await tx.delete(invitations).where(where)
+          : await tx
+              .update(invitations)
+              .set({ sentAt: acao === "enviado" ? now() : null })
+              .where(where);
+      return res.affectedRows;
+    });
+    return c.json({ ok: true, affected } satisfies AdminBulkResult);
+  });
+
   app.get("/:id{[0-9]+}", async (c) => {
     const id = Number(c.req.param("id"));
     const found = await loadOne(db, id);
@@ -201,12 +284,13 @@ export function adminInvitationRoutes(deps: AdminDeps) {
       .select({ id: rsvpLogs.id, payload: rsvpLogs.payload, createdAt: rsvpLogs.createdAt })
       .from(rsvpLogs)
       .where(eq(rsvpLogs.invitationId, id))
-      .orderBy(desc(rsvpLogs.createdAt))
+      .orderBy(desc(rsvpLogs.createdAt), desc(rsvpLogs.id))
       .limit(50);
     const names = new Map(found.guests.map((g) => [g.id, g.name]));
     const responses: AdminRsvpLog[] = logs.map((l) => ({
       id: l.id,
       createdAt: l.createdAt.toISOString(),
+      ...rsvpLogMeta(l.payload),
       lines: describeRsvp(l.payload, names),
     }));
     return c.json({ invitation: invitationDto(siteUrl, found.inv, found.guests), responses });
@@ -238,6 +322,7 @@ export function adminInvitationRoutes(deps: AdminDeps) {
           rsvpStatus: g.rsvpStatus,
           phone: g.phone,
           email: g.email,
+          dietaryNotes: g.dietaryNotes,
           respondedAt: g.rsvpStatus === "pending" ? null : moment,
         })),
       );
@@ -261,6 +346,7 @@ export function adminInvitationRoutes(deps: AdminDeps) {
       ]);
     }
     const moment = now();
+    const by = c.get("user").name;
     await db.transaction(async (tx) => {
       await tx
         .update(invitations)
@@ -274,6 +360,7 @@ export function adminInvitationRoutes(deps: AdminDeps) {
         })
         .where(eq(invitations.id, id));
       const keep = new Set<number>();
+      const changes: { id: number; rsvpStatus: RsvpStatus }[] = [];
       for (const g of input.guests) {
         const values = {
           name: g.name,
@@ -282,10 +369,14 @@ export function adminInvitationRoutes(deps: AdminDeps) {
           rsvpStatus: g.rsvpStatus,
           phone: g.phone,
           email: g.email,
+          dietaryNotes: g.dietaryNotes,
         };
         if (g.id !== undefined) {
           keep.add(g.id);
           const before = existing.get(g.id)!;
+          if (before.rsvpStatus !== g.rsvpStatus) {
+            changes.push({ id: g.id, rsvpStatus: g.rsvpStatus });
+          }
           const respondedAt =
             before.rsvpStatus === g.rsvpStatus
               ? before.respondedAt
@@ -297,15 +388,23 @@ export function adminInvitationRoutes(deps: AdminDeps) {
             .set({ ...values, respondedAt })
             .where(eq(guests.id, g.id));
         } else {
-          await tx.insert(guests).values({
+          const [res] = await tx.insert(guests).values({
             ...values,
             invitationId: id,
             respondedAt: g.rsvpStatus === "pending" ? null : moment,
           });
+          if (g.rsvpStatus !== "pending") {
+            changes.push({ id: res.insertId, rsvpStatus: g.rsvpStatus });
+          }
         }
       }
       const removed = current.guests.filter((g) => !keep.has(g.id)).map((g) => g.id);
       if (removed.length) await tx.delete(guests).where(inArray(guests.id, removed));
+      // Histórico: resposta marcada pelos noivos (sem IP), para diferenciar da que veio do site.
+      if (changes.length) {
+        const payload: PanelRsvpLog = { origem: "painel", tipo: "rsvp", por: by, guests: changes };
+        await tx.insert(rsvpLogs).values({ invitationId: id, payload, createdAt: moment });
+      }
     });
     const found = await loadOne(db, id);
     return c.json({ invitation: invitationDto(siteUrl, found!.inv, found!.guests) });
@@ -326,6 +425,8 @@ export function adminInvitationRoutes(deps: AdminDeps) {
       .set({ token: newPublicId(), sentAt: null })
       .where(eq(invitations.id, id));
     if (res.affectedRows === 0) return notFound(c, "Convite");
+    const payload: PanelRsvpLog = { origem: "painel", tipo: "novo-link", por: c.get("user").name };
+    await db.insert(rsvpLogs).values({ invitationId: id, payload, createdAt: now() });
     const found = await loadOne(db, id);
     return c.json({ invitation: invitationDto(siteUrl, found!.inv, found!.guests) });
   });

@@ -1,0 +1,679 @@
+/*
+ * Tela de Convites e seus modais (formulário, importar, QR). Prefixo .cv-.
+ * Cores e medidas vêm de styles/tokens.css.
+ */
+
+.cv-peso {
+  font-weight: 500;
+}
+.cv-sem-margem {
+  margin: 0;
+}
+.cv-entre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.cv-contents {
+  display: contents;
+}
+.cv-centro {
+  justify-content: center;
+}
+.cv-caixa {
+  border: 1px solid var(--borda);
+  border-radius: var(--r-bloco);
+}
+.cv-rola {
+  overflow-x: auto;
+}
+.cv-lista-simples {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* ---------------------------------------------------------------- indicadores */
+
+.cv-indicadores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.cv-indicador {
+  flex: 1 1 130px;
+  padding: 10px 14px;
+  background: var(--branco);
+  border: 1px solid var(--borda);
+  border-radius: var(--r-cartao);
+}
+.cv-indicador__n {
+  font-family: var(--fonte-titulo);
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 1.15;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* ---------------------------------------------------------------- tabela */
+
+.cv-nomes {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--suave);
+}
+.cv-hl {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--aviso-fundo);
+  color: var(--aviso);
+  font-weight: 500;
+}
+.cv-motivo {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--aviso);
+}
+.cv-lado {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: var(--r-pilula);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.cv-lado--dani {
+  background: var(--info-fundo);
+  color: var(--enfase);
+}
+.cv-lado--gustavo {
+  background: var(--neutro-fundo);
+  color: var(--suave);
+}
+.cv-lado--sem {
+  border: 1px dashed var(--borda-forte);
+  color: var(--suave);
+}
+.cv-barra {
+  display: flex;
+  width: 96px;
+  height: 6px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: var(--r-pilula);
+  background: var(--neutro-fundo);
+}
+.cv-barra span {
+  height: 100%;
+}
+.cv-barra__vai {
+  background: #2f8a5b;
+}
+.cv-barra__pend {
+  background: #d9a441;
+}
+.cv-barra__nao {
+  background: var(--borda-forte);
+}
+.cv-pessoas-sub {
+  margin-top: 3px;
+  font-size: 12px;
+}
+.cv-link-acao {
+  white-space: nowrap;
+}
+.cv-acoes {
+  display: flex;
+  gap: 2px;
+}
+.btn.cv-ic {
+  width: 32px;
+  height: 32px;
+  color: var(--suave);
+}
+.btn.cv-ic:hover {
+  color: var(--texto);
+}
+.btn.cv-ic--whats {
+  color: var(--whatsapp);
+}
+.btn.cv-ic:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------------------------------------------------------------- gaveta */
+
+.cv-convidados {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cv-convidado {
+  padding: 12px 14px;
+}
+.cv-convidado__nome {
+  min-width: 0;
+}
+.cv-convidado__extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+  margin-top: 10px;
+}
+.cv-convidado__dieta {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 4px;
+}
+.cv-convidado__dieta .ctl {
+  width: 100%;
+}
+.cv-mini-rotulo {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--suave);
+}
+.cv-convidado__info {
+  flex: 1 1 180px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.cv-resp {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--r-campo);
+  background: var(--branco);
+}
+.cv-resp__op {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-pequeno);
+  background: transparent;
+  color: var(--texto);
+  font: 500 13px var(--fonte);
+  cursor: pointer;
+}
+.cv-resp__op:hover {
+  background: var(--neutro-fundo);
+}
+.cv-resp__op--confirmed[aria-pressed="true"] {
+  background: var(--ok-fundo);
+  color: var(--ok);
+}
+.cv-resp__op--declined[aria-pressed="true"] {
+  background: var(--erro-fundo);
+  color: var(--erro);
+}
+.cv-resp__op--pending[aria-pressed="true"] {
+  background: var(--neutro-fundo);
+  color: var(--texto);
+}
+.cv-linha-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cv-link.ctl {
+  flex: 1 1 280px;
+  min-width: 0;
+  font-size: 13px;
+  background: var(--papel);
+}
+.cv-envio {
+  font-size: 13px;
+}
+.cv-qr-gaveta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+}
+.cv-qr-gaveta__img {
+  width: 136px;
+  padding: 2px;
+  border: 1px solid var(--borda);
+  border-radius: var(--r-pequeno);
+  background: var(--branco);
+}
+.cv-qr-gaveta__img svg,
+.cv-mini__qr svg,
+.cv-cartao__qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.cv-qr-gaveta__texto {
+  flex: 1 1 200px;
+}
+.cv-qr-gaveta__texto p,
+.cv-novo-link p {
+  margin: 2px 0 10px;
+}
+.cv-novo-link {
+  padding-top: 14px;
+  border-top: 1px solid var(--borda);
+}
+.cv-historico {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cv-historico__item {
+  position: relative;
+  padding: 0 0 16px 22px;
+}
+.cv-historico__item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-pilula);
+  background: var(--borda-forte);
+}
+.cv-historico__item::after {
+  content: "";
+  position: absolute;
+  left: 4.5px;
+  top: 18px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--borda);
+}
+.cv-historico__item:last-child::after {
+  display: none;
+}
+.cv-historico__item--recente::before {
+  background: var(--enfase);
+}
+.cv-historico__linha {
+  font-size: 13px;
+}
+
+/* ---------------------------------------------------------------- formulário */
+
+.cv-form__linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.cv-form__lado {
+  flex: 2 1 260px;
+}
+.cv-form__lado .campo__rotulo {
+  display: block;
+  margin-bottom: 6px;
+}
+.cv-form__max {
+  flex: 1 1 140px;
+}
+.cv-form__meio {
+  flex: 1 1 220px;
+}
+.cv-form__cab-conv {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.cv-form__convidados {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cv-form__convidado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+}
+.cv-form__convidado .marcar {
+  min-height: 40px;
+}
+.ctl.cv-form__nome {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.cv-form__convidado select.ctl {
+  flex: 0 1 auto;
+  width: auto;
+}
+.ctl.cv-form__dieta {
+  flex: 1 1 100%;
+}
+.btn.cv-form__add {
+  margin-top: 8px;
+  color: var(--enfase);
+}
+
+/* ---------------------------------------------------------------- importar */
+
+.cv-rodape-esq {
+  margin-right: auto;
+}
+.cv-etapas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cv-etapa {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--suave);
+}
+.cv-etapa--atual {
+  color: var(--texto);
+  font-weight: 500;
+}
+.cv-etapa__n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-pilula);
+  background: var(--neutro-fundo);
+  color: var(--suave);
+  font-size: 13px;
+  font-weight: 500;
+}
+.cv-etapa--atual .cv-etapa__n {
+  background: var(--marinho);
+  color: var(--branco);
+}
+.cv-etapa--feita .cv-etapa__n {
+  background: var(--ok-fundo);
+  color: var(--ok);
+}
+.cv-soltar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 24px 16px;
+  border: 2px dashed var(--borda-forte);
+  border-radius: var(--r-cartao);
+  background: var(--papel);
+  color: var(--enfase);
+  text-align: center;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.cv-soltar:hover,
+.cv-soltar--sobre {
+  border-color: var(--enfase);
+}
+.cv-soltar:focus-within {
+  outline: 2px solid var(--enfase);
+  outline-offset: 2px;
+}
+.cv-soltar--ok {
+  border-color: var(--ok);
+  background: var(--ok-fundo);
+}
+.cv-soltar__titulo {
+  margin-top: 4px;
+  color: var(--texto);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.cv-modelos {
+  font-size: 13px;
+}
+.cv-modelos a {
+  font-weight: 500;
+}
+.cv-chips-filtro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cv-chip-filtro {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--borda);
+  border-radius: var(--r-pilula);
+  background: var(--branco);
+  color: var(--suave);
+  font: 500 13px var(--fonte);
+  cursor: pointer;
+}
+.cv-chip-filtro[aria-pressed="true"] {
+  border-color: var(--marinho);
+  background: var(--marinho);
+  color: var(--branco);
+}
+.cv-pronto {
+  padding: 16px 0 8px;
+  text-align: center;
+}
+.cv-pronto p {
+  max-width: 440px;
+  margin: 4px auto 0;
+}
+.cv-pronto__icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-pilula);
+  background: var(--ok-fundo);
+  color: var(--ok);
+}
+.cv-pronto__titulo {
+  margin-top: 8px;
+  font-family: var(--fonte-titulo);
+  font-variant-numeric: lining-nums;
+  font-weight: 600;
+  font-size: 30px;
+}
+
+/* ---------------------------------------------------------------- QR (modal) */
+
+.cv-qr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.cv-qr__escopo {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cv-qr__escopo legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.cv-qr__opcao {
+  display: flex;
+  min-height: 40px;
+}
+.cv-qr__escopo p {
+  margin: 10px 0 0;
+}
+.cv-qr__mesa {
+  display: flex;
+  flex: 2 1 340px;
+  justify-content: center;
+  padding: 16px;
+  border-radius: var(--r-bloco);
+  background: var(--neutro-fundo);
+}
+.cv-qr__folha {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: min-content;
+  gap: 8px;
+  width: min(380px, 100%);
+  aspect-ratio: 210 / 297;
+  padding: 14px;
+  background: var(--branco);
+  box-shadow: 0 2px 10px rgb(20 33 61 / 0.12);
+  box-sizing: border-box;
+}
+.cv-mini {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border: 1px dashed var(--borda-forte);
+  border-radius: var(--r-pequeno);
+}
+.cv-mini__qr {
+  flex: none;
+  width: 44px;
+}
+.cv-mini__nome {
+  min-width: 0;
+  font-family: var(--fonte-titulo);
+  font-variant-numeric: lining-nums;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* Cartão impresso (visual do convite: fio duplo). Só existe na impressão. */
+.cv-cartao {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 3mm;
+  height: 66mm;
+  padding: 5mm 4mm 5mm 6mm;
+  border: 3px double #14213d;
+  outline: 1px solid #92a8d1;
+  outline-offset: -8px;
+  border-radius: 4px;
+  background: #fff;
+  color: #14213d;
+  box-sizing: border-box;
+  break-inside: avoid;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.cv-cartao p {
+  margin: 0;
+}
+.cv-cartao__texto {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.cv-cartao__mono {
+  font-family: var(--fonte-titulo);
+  font-variant-numeric: lining-nums;
+  font-style: italic;
+  font-size: 20pt;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+.cv-cartao__nomes {
+  font-family: var(--fonte-titulo);
+  font-variant-numeric: lining-nums;
+  font-size: 11pt;
+}
+.cv-cartao__data {
+  font-size: 7pt;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #46557a;
+}
+.cv-cartao__convite {
+  margin-top: 3mm !important;
+  font-weight: 600;
+  font-size: 11pt;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.cv-cartao__cta {
+  font-size: 7.5pt;
+  color: #46557a;
+}
+.cv-cartao__link {
+  margin-top: 1mm !important;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 6.5pt;
+  overflow-wrap: anywhere;
+}
+.cv-cartao__qr {
+  width: 38mm;
+}
+
+/* As folhas impressas ficam num portal no <body>, fora do <dialog>. */
+.cv-impressao {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  body:has(> .cv-impressao) > :not(.cv-impressao),
+  body:has(> .cv-impressao) dialog,
+  body:has(> .cv-impressao) [popover] {
+    display: none !important;
+  }
+  :root:has(body > .cv-impressao),
+  body:has(> .cv-impressao) {
+    background: #fff !important;
+  }
+  .cv-impressao {
+    display: block;
+  }
+  /* 2 colunas × 4 linhas por folha (190 × 277 mm úteis). */
+  .cv-folha {
+    display: grid;
+    grid-template-columns: repeat(2, 93mm);
+    grid-auto-rows: 66mm;
+    gap: 4mm;
+    justify-content: center;
+    break-after: page;
+  }
+  .cv-folha:last-child {
+    break-after: auto;
+  }
+}
+
+/* ---------------------------------------------------------------- celular */
+
+@media (max-width: 899px) {
+  /* Rodapé da gaveta numa linha só: "Excluir" vira só o ícone. */
+  .cv-so-largo {
+    display: none;
+  }
+  .cv-indicador {
+    flex-basis: calc(33% - 10px);
+    padding: 8px 12px;
+  }
+  .cv-indicador__n {
+    font-size: 26px;
+  }
+}

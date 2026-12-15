@@ -15,9 +15,15 @@ import {
   user,
 } from "@casamento/db";
 import type {
+  AdminActivity,
+  AdminBulkResult,
   AdminGift,
   AdminInvitation,
+  AdminInvitationDetail,
+  AdminMessage,
   AdminOrderDetail,
+  AdminOrdersResponse,
+  AdminSettingsResponse,
   DashboardData,
   ReconcileResult,
 } from "@casamento/shared";
@@ -25,7 +31,15 @@ import { hashPassword } from "better-auth/crypto";
 import { ulid } from "ulid";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CacheTag } from "../src/admin/index.ts";
-import { csvCell, describeRsvp, invitationStatus } from "../src/admin/invitations.ts";
+import { parseActivityLimit } from "../src/admin/activity.ts";
+import { messageState } from "../src/admin/content.ts";
+import {
+  csvCell,
+  describeRsvp,
+  invitationStatus,
+  parseIds,
+  rsvpLogMeta,
+} from "../src/admin/invitations.ts";
 import { sniffImage, slugify } from "../src/admin/gifts.ts";
 import type { Mailer } from "../src/mailer.ts";
 import { createSimulatedProvider } from "../src/payments/index.ts";
@@ -120,6 +134,11 @@ describe("acesso ao painel", () => {
     ["GET", "/messages"],
     ["PUT", "/settings"],
     ["GET", "/invitations/export.csv"],
+    ["GET", "/activity"],
+    ["POST", "/invitations/bulk"],
+    ["PATCH", "/messages/bulk"],
+    ["PATCH", "/gifts/bulk"],
+    ["POST", "/gifts/1/duplicate"],
   ])("%s %s sem sessão → 401", async (method, path) => {
     const res = await app.request(`/api/admin${path}`, { method });
     expect(res.status).toBe(401);
@@ -195,6 +214,8 @@ describe("convites", () => {
     expect(inv.status).toBe("confirmed");
     expect(inv.link).toMatch(new RegExp(`/c/${inv.token}$`));
     expect(inv.guests).toHaveLength(2);
+    expect(Date.parse(inv.createdAt)).not.toBeNaN();
+    expect(inv.guests[0]!.dietaryNotes).toBeNull();
   });
 
   it("lado é opcional: sem lado (ou vazio) grava null; lado desconhecido é recusado", async () => {
@@ -288,32 +309,89 @@ describe("convites", () => {
     expect((await app.request(`/api/invitations/${fresh.token}`)).status).toBe(200);
   });
 
-  it("detalhe traz as respostas de RSVP", async () => {
+  it("detalhe traz o histórico: mudanças do painel com autor, sem IP", async () => {
     const res = await admin(`/invitations/${inv.id}`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ invitation: { id: inv.id }, responses: [] });
+    const { invitation, responses } = (await res.json()) as AdminInvitationDetail;
+    expect(invitation.id).toBe(inv.id);
+    // Mais recente primeiro: o link novo, depois a resposta marcada na edição.
+    expect(responses.map((r) => [r.origem, r.tipo, r.por])).toEqual([
+      ["painel", "novo-link", "Teste"],
+      ["painel", "rsvp", "Teste"],
+    ]);
+    expect(responses[1]!.lines).toEqual(["Ana Teste: não vai"]);
+    expect(JSON.stringify(responses)).not.toMatch(/"ip"/);
   });
 
-  it("salvar o convite pelo painel preserva dietary_notes já gravado", async () => {
-    const guestId = inv.guests[0]!.id;
-    await db.update(guests).set({ dietaryNotes: "Sem glúten" }).where(eq(guests.id, guestId));
-    const res = await admin(`/invitations/${inv.id}`, {
+  it("salvar sem mudar resposta não grava histórico", async () => {
+    const before = ((await (await admin(`/invitations/${inv.id}`)).json()) as AdminInvitationDetail)
+      .responses.length;
+    const current = (
+      (await (await admin(`/invitations/${inv.id}`)).json()) as AdminInvitationDetail
+    ).invitation;
+    await admin(`/invitations/${inv.id}`, {
       method: "PUT",
       body: json({
+        label: current.label,
+        side: current.side,
+        maxGuests: current.maxGuests,
+        guests: current.guests.map((g) => ({ id: g.id, name: g.name, rsvpStatus: g.rsvpStatus })),
+      }),
+    });
+    const after = ((await (await admin(`/invitations/${inv.id}`)).json()) as AdminInvitationDetail)
+      .responses.length;
+    expect(after).toBe(before);
+  });
+
+  it("restrição alimentar: o painel grava, devolve, limpa e limita a 200 caracteres", async () => {
+    const guestId = inv.guests[0]!.id;
+    const body = (dietaryNotes: unknown) =>
+      json({
         label: inv.label,
         side: "dani",
         maxGuests: 3,
-        // Cliente antigo ainda manda o campo: é ignorado, sem erro.
         guests: [
-          { id: guestId, name: "Ana Teste", rsvpStatus: "confirmed", dietaryNotes: "Outra coisa" },
+          { id: guestId, name: "Ana Teste", rsvpStatus: "confirmed", dietaryNotes },
           { id: inv.guests[1]!.id, name: "Bia Teste", isChild: true, ageRange: "3-7" },
         ],
-      }),
+      });
+    const res = await admin(`/invitations/${inv.id}`, {
+      method: "PUT",
+      body: body(" Sem glúten "),
     });
     expect(res.status).toBe(200);
+    const saved = ((await res.json()) as { invitation: AdminInvitation }).invitation;
+    expect(saved.guests[0]!.dietaryNotes).toBe("Sem glúten");
+    expect(saved.guests[1]!.dietaryNotes).toBeNull();
+
+    const blank = await admin(`/invitations/${inv.id}`, { method: "PUT", body: body("  ") });
+    expect(
+      ((await blank.json()) as { invitation: AdminInvitation }).invitation.guests[0],
+    ).toMatchObject({ dietaryNotes: null });
+
+    const long = await admin(`/invitations/${inv.id}`, {
+      method: "PUT",
+      body: body("x".repeat(201)),
+    });
+    expect(long.status).toBe(422);
+    expect(((await long.json()) as { error: { message: string } }).error.message).toMatch(
+      /Restrição alimentar/,
+    );
+
+    await admin(`/invitations/${inv.id}`, { method: "PUT", body: body("Sem glúten") });
     const [row] = await db.select().from(guests).where(eq(guests.id, guestId));
     expect(row?.dietaryNotes).toBe("Sem glúten");
-    expect(JSON.stringify(await res.json())).not.toContain("dietary");
+  });
+
+  it("dashboard lista quem tem restrição alimentar", async () => {
+    const d = (await (await admin("/dashboard")).json()) as DashboardData;
+    expect(d.dietary).toContainEqual(
+      expect.objectContaining({
+        guestId: inv.guests[0]!.id,
+        invitationId: inv.id,
+        notes: "Sem glúten",
+      }),
+    );
   });
 
   it("exporta CSV dos confirmados para o buffet", async () => {
@@ -328,6 +406,7 @@ describe("convites", () => {
             id: inv.guests[0]!.id,
             name: "Ana Teste",
             rsvpStatus: "confirmed",
+            dietaryNotes: "Sem glúten",
           },
         ],
       }),
@@ -340,12 +419,65 @@ describe("convites", () => {
     const text = new TextDecoder().decode(bytes);
     expect(text.startsWith("Convidado;Convite")).toBe(true);
     expect(text).toContain("Ana Teste;");
+    expect(text).toContain("Restrição alimentar");
     expect(text).toContain("Sem glúten");
+  });
+
+  it("exporta só os convites escolhidos (ids), em qualquer situação", async () => {
+    const res = await admin(`/invitations/export.csv?ids=${inv.id}`);
+    const lines = (await res.text()).trim().split("\r\n");
+    expect(lines).toHaveLength(2); // cabeçalho + Ana (a única convidada que sobrou)
+    expect(lines[1]).toContain(`Ana Teste;${inv.label};`);
   });
 
   it("exclui", async () => {
     expect((await admin(`/invitations/${inv.id}`, { method: "DELETE" })).status).toBe(200);
     expect((await admin(`/invitations/${inv.id}`)).status).toBe(404);
+  });
+
+  it("lote: marca enviado, desmarca e exclui", async () => {
+    const ids: number[] = [];
+    for (const n of [1, 2]) {
+      const res = await admin("/invitations", {
+        method: "POST",
+        body: json({ label: `Lote ${n} ${run}`, maxGuests: 1, guests: [{ name: `Lote ${n}` }] }),
+      });
+      const created = ((await res.json()) as { invitation: AdminInvitation }).invitation;
+      createdInvitations.push(created.id);
+      ids.push(created.id);
+    }
+    const sentAt = async () =>
+      (await db.select().from(invitations).where(inArray(invitations.id, ids))).map(
+        (i) => i.sentAt,
+      );
+
+    const sent = await admin("/invitations/bulk", {
+      method: "POST",
+      body: json({ ids, acao: "enviado" }),
+    });
+    expect(await sent.json()).toEqual({ ok: true, affected: 2 } satisfies AdminBulkResult);
+    expect((await sentAt()).every((d) => d instanceof Date)).toBe(true);
+
+    await admin("/invitations/bulk", { method: "POST", body: json({ ids, acao: "nao-enviado" }) });
+    expect(await sentAt()).toEqual([null, null]);
+
+    const bad = await admin("/invitations/bulk", {
+      method: "POST",
+      body: json({ ids, acao: "x" }),
+    });
+    expect(bad.status).toBe(422);
+    const empty = await admin("/invitations/bulk", {
+      method: "POST",
+      body: json({ ids: [], acao: "excluir" }),
+    });
+    expect(empty.status).toBe(422);
+
+    const del = await admin("/invitations/bulk", {
+      method: "POST",
+      body: json({ ids, acao: "excluir" }),
+    });
+    expect(((await del.json()) as AdminBulkResult).affected).toBe(2);
+    expect(await sentAt()).toEqual([]);
   });
 });
 
@@ -427,6 +559,54 @@ describe("presentes", () => {
     expect(after[0]!.id).toBe(gift.id);
   });
 
+  it("lote: oculta e muda a categoria; categoria desconhecida é recusada", async () => {
+    revalidated.length = 0;
+    const res = await admin("/gifts/bulk", {
+      method: "PATCH",
+      body: json({ ids: [gift.id], active: false, category: "casa" }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as AdminBulkResult & { gifts: AdminGift[] };
+    expect(body.affected).toBe(1);
+    expect(body.gifts.find((g) => g.id === gift.id)).toMatchObject({ active: false });
+    expect(revalidated).toEqual([["gifts"]]);
+
+    const bad = await admin("/gifts/bulk", {
+      method: "PATCH",
+      body: json({ ids: [gift.id], category: "nao-existe" }),
+    });
+    expect(bad.status).toBe(422);
+    const nothing = await admin("/gifts/bulk", { method: "PATCH", body: json({ ids: [gift.id] }) });
+    expect(nothing.status).toBe(422);
+    await admin("/gifts/bulk", { method: "PATCH", body: json({ ids: [gift.id], active: true }) });
+  });
+
+  it("duplica: cópia oculta, cotas zeradas e foto em arquivo novo", async () => {
+    const current = ((await (await admin("/gifts")).json()) as { gifts: AdminGift[] }).gifts.find(
+      (g) => g.id === gift.id,
+    )!;
+    const res = await admin(`/gifts/${gift.id}/duplicate`, { method: "POST" });
+    expect(res.status).toBe(201);
+    const copy = ((await res.json()) as { gift: AdminGift }).gift;
+    createdGifts.push(copy.id);
+    expect(copy.title).toBe(`${current.title} (cópia)`);
+    expect(copy).toMatchObject({
+      active: false,
+      quotaPaid: 0,
+      quotaReserved: 0,
+      hasOrders: false,
+      priceCents: current.priceCents,
+      quotaTotal: current.quotaTotal,
+      category: current.category,
+    });
+    expect(copy.slug).not.toBe(current.slug);
+    expect(current.image).toBeTruthy();
+    expect(copy.image).toMatch(/^\/uploads\/[0-9A-Z]{26}\.png$/);
+    expect(copy.image).not.toBe(current.image);
+    expect((await app.request(copy.image!)).status).toBe(200);
+    expect((await admin(`/gifts/999999999/duplicate`, { method: "POST" })).status).toBe(404);
+  });
+
   it("exclui presente sem pedidos", async () => {
     const res = await admin("/gifts", {
       method: "POST",
@@ -498,14 +678,17 @@ describe("pedidos", () => {
     const list = await admin(
       `/orders?status=paid&method=card&q=${encodeURIComponent("Pedido teste " + run)}`,
     );
-    const { orders } = (await list.json()) as { orders: { publicId: string }[] };
+    const { orders, cardFeePercent } = (await list.json()) as AdminOrdersResponse;
     expect(orders.map((o) => o.publicId)).toContain(created.publicId);
+    expect(typeof cardFeePercent).toBe("number");
 
     const detail = (await (await admin(`/orders/${created.publicId}`)).json()) as {
       order: AdminOrderDetail;
     };
     expect(detail.order.canRefund).toBe(true);
     expect(detail.order.payments).toHaveLength(1);
+    expect(detail.order).toMatchObject({ refundedAt: null, refundNote: null });
+    expect(detail.order.recado).toMatchObject({ estado: "pendente" });
 
     const [msg] = await db
       .select()
@@ -518,7 +701,15 @@ describe("pedidos", () => {
       body: json({ approved: true }),
     });
 
-    const refund = await admin(`/orders/${created.publicId}/refund`, { method: "POST" });
+    const tooLong = await admin(`/orders/${created.publicId}/refund`, {
+      method: "POST",
+      body: json({ note: "x".repeat(192) }),
+    });
+    expect(tooLong.status).toBe(422);
+    const refund = await admin(`/orders/${created.publicId}/refund`, {
+      method: "POST",
+      body: json({ note: "Presente repetido" }),
+    });
     expect(refund.status).toBe(200);
     const [row] = await db
       .select()
@@ -529,6 +720,22 @@ describe("pedidos", () => {
     expect(g!.quotaSold).toBe(0);
     const [hidden] = await db.select().from(messages).where(eq(messages.id, msg!.messages.id));
     expect(hidden!.approved).toBe(false);
+    // Recado do presente reembolsado fica oculto, sem voltar para a fila de pendentes.
+    expect(hidden!.hiddenAt).toBeInstanceOf(Date);
+    const after = (await (await admin(`/orders/${created.publicId}`)).json()) as {
+      order: AdminOrderDetail;
+    };
+    expect(after.order.refundNote).toBe("Presente repetido");
+    expect(Date.parse(after.order.refundedAt ?? "")).not.toBeNaN();
+    expect(after.order.recado).toEqual({ id: msg!.messages.id, estado: "oculto" });
+    const listed = (await (await admin("/messages?status=hidden")).json()) as {
+      messages: AdminMessage[];
+    };
+    expect(listed.messages.find((m) => m.id === msg!.messages.id)).toMatchObject({
+      estado: "oculto",
+      approved: false,
+      orderPublicId: created.publicId,
+    });
 
     const again = await admin(`/orders/${created.publicId}/refund`, { method: "POST" });
     expect(again.status).toBe(409);
@@ -576,6 +783,86 @@ describe("recados", () => {
       await db.delete(messages).where(eq(messages.id, res.insertId));
     }
   });
+
+  it("três estados: pendente, aprovado e oculto (individual e em lote)", async () => {
+    const ids: number[] = [];
+    for (const n of [1, 2]) {
+      const [r] = await db.insert(messages).values({ author: `Lote ${n}`, body: `Recado ${run}` });
+      ids.push(r.insertId);
+    }
+    const estados = async () =>
+      (await db.select().from(messages).where(inArray(messages.id, ids))).map(messageState);
+    const pending = async () =>
+      ((await (await admin("/dashboard")).json()) as DashboardData).pendingMessages;
+    try {
+      const before = await pending();
+      const one = await admin(`/messages/${ids[0]}`, {
+        method: "PATCH",
+        body: json({ estado: "oculto" }),
+      });
+      expect(one.status).toBe(200);
+      expect(await estados()).toEqual(["oculto", "pendente"]);
+      // Oculto não conta como pendente no Início.
+      expect(await pending()).toBe(before - 1);
+      const hidden = (await (await admin("/messages?status=hidden")).json()) as {
+        messages: AdminMessage[];
+      };
+      expect(hidden.messages.map((m) => m.id)).toContain(ids[0]);
+      const pend = (await (await admin("/messages?status=pending")).json()) as {
+        messages: AdminMessage[];
+      };
+      expect(pend.messages.map((m) => m.id)).not.toContain(ids[0]);
+      expect(pend.messages.find((m) => m.id === ids[1])).toMatchObject({
+        estado: "pendente",
+        orderPublicId: null,
+        giftTitle: null,
+      });
+
+      revalidated.length = 0;
+      const bulk = await admin("/messages/bulk", {
+        method: "PATCH",
+        body: json({ ids, estado: "aprovado" }),
+      });
+      expect(await bulk.json()).toEqual({ ok: true, affected: 2 });
+      expect(revalidated).toEqual([["messages"]]);
+      expect(await estados()).toEqual(["aprovado", "aprovado"]);
+      // O mural público mostra os aprovados.
+      const pub = (await (await app.request("/api/messages")).json()) as {
+        messages: { author: string }[];
+      };
+      expect(pub.messages.map((m) => m.author)).toEqual(
+        expect.arrayContaining(["Lote 1", "Lote 2"]),
+      );
+
+      await admin("/messages/bulk", { method: "PATCH", body: json({ ids, estado: "pendente" }) });
+      expect(await estados()).toEqual(["pendente", "pendente"]);
+      const bad = await admin("/messages/bulk", {
+        method: "PATCH",
+        body: json({ ids, estado: "apagado" }),
+      });
+      expect(bad.status).toBe(422);
+    } finally {
+      await db.delete(messages).where(inArray(messages.id, ids));
+    }
+  });
+});
+
+describe("atividade", () => {
+  it("mistura respostas, pedidos e recados, do mais recente para o mais antigo", async () => {
+    const res = await admin("/activity?limit=40");
+    expect(res.status).toBe(200);
+    const { activity } = (await res.json()) as { activity: AdminActivity[] };
+    expect(activity.length).toBeLessThanOrEqual(40);
+    const times = activity.map((a) => a.quando);
+    expect([...times].sort().reverse()).toEqual(times);
+    expect(activity.some((a) => a.tipo === "pedido" && a.ref.tipo === "pedido")).toBe(true);
+    for (const a of activity) {
+      expect(a.titulo.length).toBeGreaterThan(0);
+      expect(Array.isArray(a.linhas)).toBe(true);
+    }
+    const few = (await (await admin("/activity?limit=2")).json()) as { activity: unknown[] };
+    expect(few.activity.length).toBeLessThanOrEqual(2);
+  });
 });
 
 describe("configurações", () => {
@@ -609,12 +896,40 @@ describe("configurações", () => {
         .from(settings)
         .where(eq(settings.key, "payments.card_fee_percent"));
       expect(row!.value).toBe(3.5);
+      expect(row!.updatedBy).toBe("Teste");
+      const after = (await (await admin("/settings")).json()) as AdminSettingsResponse;
+      expect(after.meta["payments.card_fee_percent"]).toMatchObject({ updatedBy: "Teste" });
+      expect(Date.parse(after.meta["payments.card_fee_percent"]!.updatedAt)).not.toBeNaN();
     } finally {
       await admin("/settings", {
         method: "PUT",
         body: json({ values: { "payments.card_fee_percent": original } }),
       });
     }
+  });
+});
+
+describe("configurações: categorias", () => {
+  it("não remove categoria que algum presente usa", async () => {
+    const { values } = (await (await admin("/settings")).json()) as AdminSettingsResponse;
+    const cats = values["gifts.categories"] as { slug: string; label: string }[];
+    const [res] = await db.insert(gifts).values({
+      slug: `cat-uso-${run}`,
+      title: `Categoria em uso ${run}`,
+      priceCents: 1000,
+      category: cats[0]!.slug,
+      tileDesign: "flor",
+      active: false,
+    });
+    createdGifts.push(res.insertId);
+    const bad = await admin("/settings", {
+      method: "PUT",
+      body: json({ values: { "gifts.categories": cats.slice(1) } }),
+    });
+    expect(bad.status).toBe(422);
+    expect(((await bad.json()) as { error: { message: string } }).error.message).toContain(
+      cats[0]!.label,
+    );
   });
 });
 
@@ -639,6 +954,43 @@ describe("funções puras", () => {
         new Map([[1, "Ana"]]),
       ),
     ).toEqual(["Ana: vai", "Acompanhante: Léo"]);
+  });
+
+  it("histórico do painel: resposta marcada e link novo", () => {
+    const names = new Map([
+      [1, "Ana"],
+      [2, "Bia"],
+    ]);
+    const marked = {
+      origem: "painel",
+      tipo: "rsvp",
+      por: "Dani",
+      guests: [
+        { id: 1, rsvpStatus: "confirmed" },
+        { id: 2, rsvpStatus: "pending" },
+      ],
+    };
+    expect(describeRsvp(marked, names)).toEqual(["Ana: vai", "Bia: sem resposta"]);
+    expect(rsvpLogMeta(marked)).toEqual({ origem: "painel", tipo: "rsvp", por: "Dani" });
+    const link = { origem: "painel", tipo: "novo-link", por: "Gustavo" };
+    expect(describeRsvp(link, names)).toEqual([
+      "Link novo gerado: o anterior deixou de funcionar.",
+    ]);
+    expect(rsvpLogMeta(link).tipo).toBe("novo-link");
+    expect(rsvpLogMeta({ guests: [] })).toEqual({ origem: "site", tipo: "rsvp", por: null });
+  });
+
+  it("estado do recado, ids da exportação e limite da atividade", () => {
+    expect(messageState({ approved: false, hiddenAt: null })).toBe("pendente");
+    expect(messageState({ approved: true, hiddenAt: null })).toBe("aprovado");
+    expect(messageState({ approved: false, hiddenAt: new Date() })).toBe("oculto");
+    expect(parseIds(undefined)).toBeNull();
+    expect(parseIds(" ")).toBeNull();
+    expect([...parseIds("3, 1,x,-2,1")!]).toEqual([3, 1]);
+    expect(parseActivityLimit(undefined)).toBe(40);
+    expect(parseActivityLimit("5")).toBe(5);
+    expect(parseActivityLimit("1000")).toBe(100);
+    expect(parseActivityLimit("0")).toBe(40);
   });
 
   it("slug e tipo de imagem", () => {

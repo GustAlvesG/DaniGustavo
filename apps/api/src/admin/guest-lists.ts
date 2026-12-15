@@ -3,6 +3,7 @@ import { GUEST_LIST_KINDS, type GuestList, type GuestListKind } from "@casamento
 
 /*
  * Listas dos confirmados para os fornecedores: buffet, cerimonial e portaria.
+ * Restrição alimentar (dado de saúde) só na lista do buffet; nunca na portaria.
  */
 
 const AGE_LABEL: Record<string, string> = {
@@ -32,6 +33,7 @@ export async function buildGuestList(
       ageRange: guests.ageRange,
       isPlusOne: guests.isPlusOne,
       phone: guests.phone,
+      dietaryNotes: guests.dietaryNotes,
       label: invitations.label,
       side: invitations.side,
       contactPhone: invitations.contactPhone,
@@ -53,11 +55,15 @@ export async function buildGuestList(
     return {
       kind,
       title: "Lista do buffet",
-      note: "Confirmados, com a contagem de adultos e crianças por faixa etária.",
-      columns: ["Convidado", "Convite", "Adulto/criança", "Faixa etária"],
-      rows: rows.map((g) => [g.name, g.label, type(g), age(g)]),
+      note: "Confirmados, com a contagem de adultos e crianças por faixa etária e as restrições alimentares.",
+      columns: ["Convidado", "Convite", "Adulto/criança", "Faixa etária", "Restrição alimentar"],
+      rows: rows.map((g) => [g.name, g.label, type(g), age(g), g.dietaryNotes?.trim() ?? ""]),
       summary: [
         { label: "Pessoas", value: String(rows.length) },
+        {
+          label: "Com restrição alimentar",
+          value: String(rows.filter((g) => g.dietaryNotes?.trim()).length),
+        },
         { label: "Adultos", value: String(adults) },
         { label: "Crianças 0 a 2", value: String(kids("0-2")) },
         { label: "Crianças 3 a 7", value: String(kids("3-7")) },

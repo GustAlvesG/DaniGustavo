@@ -1,15 +1,29 @@
-import { and, desc, eq, giftOrders, gifts, like, or, payments, type SQL } from "@casamento/db";
+import {
+  and,
+  desc,
+  eq,
+  giftOrders,
+  gifts,
+  like,
+  messages,
+  or,
+  payments,
+  type SQL,
+} from "@casamento/db";
 import {
   AdminOrdersQuery,
   ERROR_CODES,
+  RefundInput,
   type AdminOrder,
   type AdminOrderDetail,
+  type AdminOrdersResponse,
 } from "@casamento/shared";
 import { Hono } from "hono";
 import { apiError } from "../errors.ts";
 import { reconcileOrders, refundOrder } from "../orders/reconcile.ts";
-import type { GiftRow, OrderRow } from "../orders/service.ts";
-import { invalid, iso, notFound, sensitiveLimit } from "./context.ts";
+import { cardFeePercent, type GiftRow, type OrderRow } from "../orders/service.ts";
+import { messageState } from "./content.ts";
+import { invalid, iso, notFound, readJson, sensitiveLimit } from "./context.ts";
 import type { AdminDeps, AdminEnv } from "./context.ts";
 
 function orderDto(order: OrderRow, gift: Pick<GiftRow, "id" | "title">): AdminOrder {
@@ -57,14 +71,21 @@ export function adminOrderRoutes(deps: AdminDeps) {
         )!,
       );
     }
-    const rows = await db
-      .select({ order: giftOrders, gift: { id: gifts.id, title: gifts.title } })
-      .from(giftOrders)
-      .innerJoin(gifts, eq(gifts.id, giftOrders.giftId))
-      .where(where.length ? and(...where) : undefined)
-      .orderBy(desc(giftOrders.createdAt))
-      .limit(300);
-    return c.json({ orders: rows.map((r) => orderDto(r.order, r.gift)) });
+    const [rows, feePercent] = await Promise.all([
+      db
+        .select({ order: giftOrders, gift: { id: gifts.id, title: gifts.title } })
+        .from(giftOrders)
+        .innerJoin(gifts, eq(gifts.id, giftOrders.giftId))
+        .where(where.length ? and(...where) : undefined)
+        .orderBy(desc(giftOrders.createdAt))
+        .limit(300),
+      cardFeePercent(db),
+    ]);
+    const body: AdminOrdersResponse = {
+      orders: rows.map((r) => orderDto(r.order, r.gift)),
+      cardFeePercent: feePercent,
+    };
+    return c.json(body);
   });
 
   app.post("/reconcile", sensitiveLimit(deps.limiter, "reconcile"), async (c) => {
@@ -80,7 +101,13 @@ export function adminOrderRoutes(deps: AdminDeps) {
       .innerJoin(gifts, eq(gifts.id, giftOrders.giftId))
       .where(eq(giftOrders.publicId, c.req.param("publicId")));
     if (!row) return notFound(c, "Pedido");
-    const pays = await db.select().from(payments).where(eq(payments.orderId, row.order.id));
+    const [pays, [msg]] = await Promise.all([
+      db.select().from(payments).where(eq(payments.orderId, row.order.id)),
+      db
+        .select({ id: messages.id, approved: messages.approved, hiddenAt: messages.hiddenAt })
+        .from(messages)
+        .where(eq(messages.giftOrderId, row.order.id)),
+    ]);
     const detail: AdminOrderDetail = {
       ...orderDto(row.order, row.gift),
       payments: pays.map((p) => ({
@@ -91,13 +118,20 @@ export function adminOrderRoutes(deps: AdminDeps) {
         createdAt: p.createdAt.toISOString(),
       })),
       canRefund: row.order.status === "paid" && !!row.order.providerOrderId,
+      refundedAt: iso(row.order.refundedAt),
+      refundNote: row.order.refundNote,
+      recado: msg ? { id: msg.id, estado: messageState(msg) } : null,
     };
     return c.json({ order: detail });
   });
 
   app.post("/:publicId/refund", sensitiveLimit(deps.limiter, "refund"), async (c) => {
     const publicId = c.req.param("publicId");
-    const result = await refundOrder(deps, publicId);
+    // Corpo opcional: { note } com o motivo. Sem corpo, reembolsa sem motivo.
+    const raw = await readJson(c);
+    const body = RefundInput.safeParse(raw ?? {});
+    if (!body.success) return invalid(c, body.error.issues);
+    const result = await refundOrder(deps, publicId, body.data.note);
     if (!result.ok) {
       const code = result.status === 502 ? ERROR_CODES.paymentFailed : ERROR_CODES.invalidRequest;
       return apiError(

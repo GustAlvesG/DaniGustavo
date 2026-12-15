@@ -29,6 +29,18 @@ const optionalText = (max: number, label: string) =>
       .default(null),
   );
 
+/** Lista de ids para as ações em lote do painel (1 a 500 itens). */
+const BulkIds = z
+  .array(z.number().int().positive(), { error: "Selecione pelo menos um item." })
+  .min(1, { error: "Selecione pelo menos um item." })
+  .max(500, { error: "Até 500 itens por vez." });
+
+/** Resposta das ações em lote: quantos registros mudaram de fato. */
+export interface AdminBulkResult {
+  ok: true;
+  affected: number;
+}
+
 /* ------------------------------------------------------------------------ */
 /* Convites                                                                  */
 /* ------------------------------------------------------------------------ */
@@ -51,6 +63,11 @@ export const AdminGuestInput = z.object({
     blankToNull,
     z.email({ error: "E-mail do convidado inválido." }).max(191).nullable().default(null),
   ),
+  /**
+   * Restrição alimentar (dado de saúde). Só o painel edita; vazio = sem restrição.
+   * Ausente no corpo do PUT = null (o formulário sempre manda o campo).
+   */
+  dietaryNotes: optionalText(200, "Restrição alimentar"),
 });
 export type AdminGuestInput = z.input<typeof AdminGuestInput>;
 
@@ -110,6 +127,8 @@ export interface AdminGuest {
   rsvpStatus: RsvpStatus;
   phone: string | null;
   email: string | null;
+  /** Restrição alimentar (só no painel e na lista do buffet; nunca no site nem na portaria). */
+  dietaryNotes: string | null;
   respondedAt: string | null;
 }
 
@@ -128,15 +147,52 @@ export interface AdminInvitation {
   /** Link público do convite (SITE_URL/c/token). */
   link: string;
   guests: AdminGuest[];
+  /** Quando o convite foi criado (ISO). */
+  createdAt: string;
   updatedAt: string;
 }
 
+/** De onde veio o registro do histórico: o convidado pelo site ou os noivos pelo painel. */
+export type RsvpLogOrigin = "site" | "painel";
+/** "rsvp" = mudança de resposta; "novo-link" = link do convite trocado. */
+export type RsvpLogKind = "rsvp" | "novo-link";
+
+/** Item do histórico do convite (GET /invitations/:id → `responses`, mais recente primeiro). */
 export interface AdminRsvpLog {
   id: number;
   createdAt: string;
-  /** Resumo legível da resposta (sem IP). */
+  /** "site": respondida pelo convidado; "painel": marcada pelos noivos. */
+  origem: RsvpLogOrigin;
+  tipo: RsvpLogKind;
+  /** Nome de quem fez pelo painel; null quando veio do site. */
+  por: string | null;
+  /** Resumo legível (sem IP), ex.: ["Ana: vai", "Bia: não vai"] ou ["Link novo gerado."]. */
   lines: string[];
 }
+
+/** Detalhe de GET /invitations/:id. */
+export interface AdminInvitationDetail {
+  invitation: AdminInvitation;
+  responses: AdminRsvpLog[];
+}
+
+/**
+ * POST /invitations/bulk — ação em lote nos convites selecionados.
+ * "enviado" marca como enviado agora; "nao-enviado" limpa o envio; "excluir" apaga.
+ * Resposta: AdminBulkResult.
+ */
+export const INVITATION_BULK_ACTIONS = ["enviado", "nao-enviado", "excluir"] as const;
+export const InvitationBulkInput = z.object({
+  ids: BulkIds,
+  acao: z.enum(INVITATION_BULK_ACTIONS, { error: "Ação em lote desconhecida." }),
+});
+export type InvitationBulkInput = z.input<typeof InvitationBulkInput>;
+
+/*
+ * GET /invitations/export.csv?status=confirmed|pending|declined|all&ids=1,2,3
+ * Com `ids` (separados por vírgula) exporta só esses convites e o padrão de `status` vira "all";
+ * sem `ids`, o padrão continua "confirmed". Inclui a coluna "Restrição alimentar".
+ */
 
 /* ------------------------------------------------------------------------ */
 /* Presentes                                                                 */
@@ -188,6 +244,28 @@ export const GiftOrderInput = z.object({
   ids: z.array(z.number().int().positive()).min(1).max(500),
 });
 
+/**
+ * PATCH /gifts/bulk — muda os presentes selecionados de uma vez: `active` (mostrar/ocultar no
+ * site) e/ou `category` (slug existente em gifts.categories; outro valor → 422).
+ * Resposta: AdminBulkResult & { gifts: AdminGift[] } (a lista inteira, já atualizada).
+ */
+export const GiftBulkInput = z
+  .object({
+    ids: BulkIds,
+    active: z.boolean().optional(),
+    category: z.string().trim().min(1).max(64).optional(),
+  })
+  .refine((b) => b.active !== undefined || b.category !== undefined, {
+    error: "Escolha o que mudar: mostrar/ocultar ou a categoria.",
+  });
+export type GiftBulkInput = z.input<typeof GiftBulkInput>;
+
+/*
+ * POST /gifts/:id/duplicate — cria uma cópia oculta (active=false) chamada "<título> (cópia)",
+ * com cotas zeradas, no fim da lista e com a foto copiada para um arquivo novo.
+ * Resposta 201: { gift: AdminGift }.
+ */
+
 export interface AdminGift {
   id: number;
   slug: string;
@@ -211,6 +289,15 @@ export interface AdminGift {
 /* ------------------------------------------------------------------------ */
 /* Pedidos                                                                   */
 /* ------------------------------------------------------------------------ */
+
+/*
+ * GET /orders → AdminOrdersResponse (até 300, mais recentes primeiro).
+ * `cardFeePercent`: taxa do cartão de settings, para o painel estimar o líquido.
+ */
+export interface AdminOrdersResponse {
+  orders: AdminOrder[];
+  cardFeePercent: number;
+}
 
 export const AdminOrdersQuery = z.object({
   status: OrderStatus.optional(),
@@ -248,7 +335,19 @@ export interface AdminOrderDetail extends AdminOrder {
     createdAt: string;
   }[];
   canRefund: boolean;
+  /** Quando foi reembolsado pelo painel (null se nunca). */
+  refundedAt: string | null;
+  /** Motivo informado no reembolso. */
+  refundNote: string | null;
+  /** Recado que veio com o presente, com o estado atual; null se não houve recado. */
+  recado: { id: number; estado: MessageState } | null;
 }
+
+/** POST /orders/:publicId/refund — corpo opcional com o motivo (até 191 caracteres). */
+export const RefundInput = z.object({
+  note: optionalText(191, "Motivo"),
+});
+export type RefundInput = z.input<typeof RefundInput>;
 
 export interface ReconcileResult {
   checked: number;
@@ -260,14 +359,76 @@ export interface ReconcileResult {
 /* Recados                                                                   */
 /* ------------------------------------------------------------------------ */
 
+/**
+ * Estado do recado (derivado de messages.approved + messages.hidden_at):
+ * - "pendente": approved=false e hidden_at nulo (aguarda os noivos);
+ * - "aprovado": approved=true (aparece no mural);
+ * - "oculto": hidden_at preenchido (fora do mural e fora da fila; também após reembolso).
+ */
+export const MESSAGE_STATES = ["pendente", "aprovado", "oculto"] as const;
+export const MessageState = z.enum(MESSAGE_STATES, {
+  error: "Estado do recado: pendente, aprovado ou oculto.",
+});
+export type MessageState = z.infer<typeof MessageState>;
+
+/**
+ * GET /messages?status=pending|approved|hidden → { messages: AdminMessage[] } (até 500).
+ * Sem status: todos, pendentes primeiro.
+ */
 export interface AdminMessage {
   id: number;
   author: string;
   body: string;
+  /** Mantido por compatibilidade: igual a `estado === "aprovado"`. */
   approved: boolean;
+  estado: MessageState;
   /** Título do presente quando o recado veio com um pagamento. */
   giftTitle: string | null;
+  /** Pedido do presente (para abrir #/pedidos/:publicId); null se escrito no mural. */
+  orderPublicId: string | null;
   createdAt: string;
+}
+
+/**
+ * PATCH /messages/:id — { estado } (ou o formato antigo { approved: boolean }).
+ * Resposta: { ok: true }.
+ */
+export const MessageUpdateInput = z.union([
+  z.object({ estado: MessageState }),
+  z.object({ approved: z.boolean() }),
+]);
+
+/** PATCH /messages/bulk — muda o estado dos recados selecionados. Resposta: AdminBulkResult. */
+export const MessageBulkInput = z.object({ ids: BulkIds, estado: MessageState });
+export type MessageBulkInput = z.input<typeof MessageBulkInput>;
+
+/* ------------------------------------------------------------------------ */
+/* Atividade (Início)                                                        */
+/* ------------------------------------------------------------------------ */
+
+export const ACTIVITY_TYPES = ["resposta", "pedido", "recado"] as const;
+export type ActivityType = (typeof ACTIVITY_TYPES)[number];
+
+/**
+ * Item do feed "Atividade recente". GET /activity?limit=40 (1 a 100) →
+ * { activity: AdminActivity[] }, mais recente primeiro, misturando:
+ * - "resposta": registros de rsvp_logs (site ou painel; troca de link não entra);
+ * - "pedido": presentes pagos (inclusive os reembolsados depois);
+ * - "recado": recados recebidos (do mural ou com presente).
+ */
+export interface AdminActivity {
+  tipo: ActivityType;
+  /** Frase pronta, ex.: "Família Silva respondeu", "Ana deu Jantar romântico". */
+  titulo: string;
+  /** ISO. */
+  quando: string;
+  /** Detalhes curtos (até ~4 linhas). */
+  linhas: string[];
+  /** O que abrir ao clicar. */
+  ref:
+    | { tipo: "convite"; id: number }
+    | { tipo: "pedido"; publicId: string }
+    | { tipo: "recado"; id: number };
 }
 
 /* ------------------------------------------------------------------------ */
@@ -300,7 +461,17 @@ export interface DashboardData {
     paidAt: string;
   }[];
   rsvpDeadline: string;
+  /** Recados pendentes (approved=false e não ocultos). */
   pendingMessages: number;
+  /** Convidados com restrição alimentar que não recusaram (bloco do Início). */
+  dietary: {
+    guestId: number;
+    name: string;
+    invitationId: number;
+    invitationLabel: string;
+    rsvpStatus: RsvpStatus;
+    notes: string;
+  }[];
 }
 
 /* ------------------------------------------------------------------------ */
@@ -377,6 +548,23 @@ export const SettingsUpdate = z.object({
   values: z.record(z.string(), z.unknown()),
 });
 
+/** Última gravação de uma chave: quando e por quem (nome do usuário do painel; null = seed). */
+export interface SettingMeta {
+  updatedAt: string;
+  updatedBy: string | null;
+}
+
+/**
+ * GET /settings. `meta` tem as chaves que existem no banco (para "Atualizado há X por Dani").
+ * PUT /settings { values } → { ok: true, saved: string[] }; grava `updated_by` com o nome do
+ * usuário. Remover de gifts.categories uma categoria que algum presente usa → 422.
+ */
+export interface AdminSettingsResponse {
+  values: Record<SettingsKey, unknown>;
+  siteUrl: string;
+  meta: Partial<Record<SettingsKey, SettingMeta>>;
+}
+
 /** Valida um lote de configurações; devolve a primeira mensagem de erro com a chave. */
 export function parseSettings(
   values: Record<string, unknown>,
@@ -397,3 +585,17 @@ export function parseSettings(
   }
   return { ok: true, data };
 }
+
+/* ------------------------------------------------------------------------ */
+/* Lembretes                                                                 */
+/* ------------------------------------------------------------------------ */
+
+/**
+ * POST /reminders/send — corpo opcional. Sem `invitationIds`: todos os pendentes com e-mail
+ * (como antes). Com a lista: só esses convites (os que não estiverem pendentes, sem e-mail
+ * ou em espera de 24 h são pulados). Resposta: ReminderSendResult & { status: ReminderStatus }.
+ */
+export const ReminderSendInput = z.object({
+  invitationIds: z.array(z.number().int().positive()).min(1).max(500).optional(),
+});
+export type ReminderSendInput = z.input<typeof ReminderSendInput>;

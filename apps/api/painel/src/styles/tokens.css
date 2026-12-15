@@ -1,0 +1,138 @@
+/*
+ * Tokens do painel ("Álbum, versão ferramenta"). Cores, medidas e fontes da SPEC do protótipo.
+ * As fontes vêm de ../fonts (woff2 variáveis, subconjuntos latin e latin-ext; licença em OFL.txt);
+ * o Vite põe hash nos nomes. Nada de CDN.
+ */
+
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("../fonts/jost-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("../fonts/jost-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-italic-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/cormorant-garamond-italic-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* Superfícies */
+  --papel: #faf7f1;
+  --branco: #ffffff;
+  --neutro-fundo: #f1eee6;
+  --selecao: #f3f6fb;
+
+  /* Texto */
+  --texto: #1b2a4a;
+  --suave: #46557a;
+  --marinho: #14213d;
+  --marinho-hover: #22325a;
+  --enfase: #2d4675;
+
+  /* Linhas */
+  --borda: #dcd8cf;
+  --borda-forte: #b9b3a6;
+
+  /* Acento (barras, fundos suaves; nunca texto pequeno sobre branco) */
+  --serenity: #92a8d1;
+  --info-fundo: #e8eef8;
+
+  /* Menu lateral */
+  --menu-texto: #d3dded;
+  --menu-ativo: rgb(187 208 236 / 0.14);
+  --menu-hover: rgb(255 255 255 / 0.08);
+  --menu-linha: rgb(255 255 255 / 0.12);
+
+  /* Estados (texto sobre fundo) */
+  --ok: #1d6b45;
+  --ok-fundo: #e5f3ea;
+  --aviso: #7a4b00;
+  --aviso-fundo: #fdf1d8;
+  --erro: #8a1f2b;
+  --erro-fundo: #fbeaec;
+  --info: #2d4675;
+  --neutro: #46557a;
+  --whatsapp: #128c4a;
+
+  /* Fontes */
+  --fonte: "Jost", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fonte-titulo: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+
+  /* Raios e sombras */
+  --r-pequeno: 6px;
+  --r-campo: 8px;
+  --r-bloco: 10px;
+  --r-cartao: 12px;
+  --r-pilula: 999px;
+  --sombra: 0 24px 60px rgb(20 33 61 / 0.18);
+  --veu: rgb(20 33 61 / 0.32);
+
+  /* Medidas da casca */
+  --menu-largura: 248px;
+  --barra-inferior: 64px;
+  --altura-botao: 36px;
+  --altura-campo: 40px;
+
+  /* Camadas */
+  --z-popover: 30;
+  --z-lote: 35;
+  --z-gaveta: 45;
+  --z-modal: 50;
+  --z-barra-inferior: 40;
+  --z-folha: 55;
+  --z-busca: 70;
+  --z-toast: 90;
+}

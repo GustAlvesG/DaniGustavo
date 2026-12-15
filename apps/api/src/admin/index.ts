@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { adminActivityRoutes } from "./activity.ts";
 import { adminDashboardRoutes, adminMessageRoutes, adminSettingsRoutes } from "./content.ts";
 import { requireSession, sameOrigin, type AdminDeps, type AdminEnv } from "./context.ts";
 import { adminGiftRoutes, adminUploadRoutes } from "./gifts.ts";
@@ -23,6 +24,7 @@ export function adminRoutes(deps: AdminDeps) {
   app.use("*", sameOrigin(origins));
 
   app.route("/dashboard", adminDashboardRoutes(deps));
+  app.route("/activity", adminActivityRoutes(deps));
   app.route("/invitations/import", adminImportRoutes(deps));
   app.route("/invitations/lists", adminGuestListRoutes(deps));
   app.route("/invitations", adminInvitationRoutes(deps));

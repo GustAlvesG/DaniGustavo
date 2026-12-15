@@ -63,8 +63,10 @@ export const guests = mysqlTable(
     /** Acompanhante (+1) criado pelo próprio convidado no RSVP. */
     isPlusOne: boolean("is_plus_one").notNull().default(false),
     rsvpStatus: mysqlEnum("rsvp_status", RSVP_STATUSES).notNull().default("pending"),
-    /** Dado sensível (saúde): uso apenas pelo buffet. */
-    // Fora da interface por decisão do casal ("por enquanto"); a coluna fica para não perder dados já gravados.
+    /**
+     * Dado sensível (saúde): restrição alimentar, até 200 caracteres. Só o painel edita e só a
+     * lista do buffet mostra; o RSVP do site e a portaria não usam o campo.
+     */
     dietaryNotes: text("dietary_notes"),
     phone: varchar("phone", { length: 32 }),
     email: varchar("email", { length: 191 }),
@@ -145,6 +147,10 @@ export const giftOrders = mysqlTable(
     status: mysqlEnum("status", ORDER_STATUSES).notNull().default("pending"),
     expiresAt: utcDatetime("expires_at").notNull(),
     paidAt: utcDatetime("paid_at"),
+    /** Quando o reembolso foi feito pelo painel (vazio se nunca reembolsado). */
+    refundedAt: utcDatetime("refunded_at"),
+    /** Motivo informado no reembolso (opcional). */
+    refundNote: varchar("refund_note", { length: 191 }),
     ...timestamps(),
   },
   (t) => [
@@ -194,6 +200,11 @@ export const messages = mysqlTable(
     giftOrderId: fk("gift_order_id")
       .unique()
       .references(() => giftOrders.id, { onDelete: "set null" }),
+    /**
+     * Recado oculto pelos noivos (ou pelo reembolso do presente). Estados: pendente =
+     * approved=false e hidden_at nulo; aprovado = approved=true; oculto = hidden_at preenchido.
+     */
+    hiddenAt: utcDatetime("hidden_at"),
     ...timestamps(),
   },
   (t) => [index("messages_approved_idx").on(t.approved)],
@@ -221,5 +232,7 @@ export const settings = mysqlTable("settings", {
   value: json<unknown>("value").notNull(),
   /** Se pode aparecer em GET /api/site. */
   isPublic: boolean("is_public").notNull().default(true),
+  /** Nome de quem salvou pela última vez no painel (vazio se veio do seed). */
+  updatedBy: varchar("updated_by", { length: 191 }),
   ...timestamps(),
 });

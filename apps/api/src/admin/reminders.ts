@@ -1,4 +1,4 @@
-import { ReminderSettings } from "@casamento/shared";
+import { ReminderSendInput, ReminderSettings } from "@casamento/shared";
 import { Hono } from "hono";
 import { reminderStatus, saveReminderSettings, sendRemindersNow } from "../reminders.ts";
 import { invalid, readJson, sensitiveLimit } from "./context.ts";
@@ -15,13 +15,17 @@ export function adminReminderRoutes(deps: AdminDeps) {
   app.put("/", async (c) => {
     const body = ReminderSettings.safeParse(await readJson(c));
     if (!body.success) return invalid(c, body.error.issues);
-    await saveReminderSettings(db, body.data);
+    await saveReminderSettings(db, body.data, c.get("user").name);
     return c.json(await reminderStatus(rd));
   });
 
-  // O painel mostra a contagem (GET) e só então chama este envio.
+  // O painel mostra a contagem (GET) e só então chama este envio. Corpo opcional:
+  // { invitationIds } restringe o envio aos convites selecionados.
   app.post("/send", sensitiveLimit(limiter, "reminders"), async (c) => {
-    const result = await sendRemindersNow(rd);
+    const body = ReminderSendInput.safeParse((await readJson(c)) ?? {});
+    if (!body.success) return invalid(c, body.error.issues);
+    const ids = body.data.invitationIds;
+    const result = await sendRemindersNow(ids ? { ...rd, only: ids } : rd);
     return c.json({ ...result, status: await reminderStatus(rd) });
   });
 

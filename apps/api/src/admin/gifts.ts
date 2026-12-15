@@ -7,6 +7,7 @@ import {
   eq,
   giftOrders,
   gifts,
+  inArray,
   newPublicId,
   settings,
   sql,
@@ -15,8 +16,10 @@ import {
 import {
   AdminGiftInput,
   ERROR_CODES,
+  GiftBulkInput,
   GiftOrderInput,
   UPLOAD_MAX_BYTES,
+  type AdminBulkResult,
   type AdminGift,
   type GiftCategory,
 } from "@casamento/shared";
@@ -102,6 +105,33 @@ export function sniffImage(bytes: Uint8Array): "jpg" | "png" | "webp" | null {
 const UPLOAD_FILE = /^[0-9A-Z]{26}\.(jpg|png|webp)$/;
 const MIME = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
 
+/** Copia a foto para um arquivo novo (ULID); null se não houver foto ou o arquivo sumiu. */
+async function copyUpload(uploadDir: string, path: string | null): Promise<string | null> {
+  const file = path?.replace(/^\/uploads\//, "");
+  const m = file ? UPLOAD_FILE.exec(file) : null;
+  if (!file || !m) return null;
+  try {
+    const data = await readFile(join(uploadDir, file));
+    const name = `${newPublicId()}.${m[1]}`;
+    await writeFile(join(uploadDir, name), data);
+    return `/uploads/${name}`;
+  } catch {
+    return null;
+  }
+}
+
+async function nextSort(db: Database): Promise<number> {
+  const [{ maxSort } = { maxSort: 0 }] = await db
+    .select({ maxSort: sql<number>`COALESCE(MAX(${gifts.sort}), 0)` })
+    .from(gifts);
+  return Number(maxSort) + 10;
+}
+
+async function readCategories(db: Database): Promise<GiftCategory[]> {
+  const [row] = await db.select().from(settings).where(eq(settings.key, "gifts.categories"));
+  return (row?.value ?? []) as GiftCategory[];
+}
+
 async function removeUpload(uploadDir: string, path: string | null) {
   const file = path?.replace(/^\/uploads\//, "");
   if (!file || !UPLOAD_FILE.test(file)) return;
@@ -138,25 +168,19 @@ export function adminGiftRoutes(deps: AdminDeps) {
   const changed = () => revalidate(["gifts"]);
 
   app.get("/", async (c) => {
-    const [list, [cats]] = await Promise.all([
-      listAdminGifts(db),
-      db.select().from(settings).where(eq(settings.key, "gifts.categories")),
-    ]);
-    return c.json({ gifts: list, categories: (cats?.value ?? []) as GiftCategory[] });
+    const [list, categories] = await Promise.all([listAdminGifts(db), readCategories(db)]);
+    return c.json({ gifts: list, categories });
   });
 
   app.post("/", async (c) => {
     const parsed = AdminGiftInput.safeParse(await readJson(c));
     if (!parsed.success) return invalid(c, parsed.error.issues);
     const input = parsed.data;
-    const [{ maxSort } = { maxSort: 0 }] = await db
-      .select({ maxSort: sql<number>`COALESCE(MAX(${gifts.sort}), 0)` })
-      .from(gifts);
     const [res] = await db.insert(gifts).values({
       ...input,
       slug: await uniqueSlug(db, input.title),
       tileDesign: "flor",
-      sort: Number(maxSort) + 10,
+      sort: await nextSort(db),
     });
     await changed();
     const gift = (await listAdminGifts(db)).find((g) => g.id === res.insertId);
@@ -176,6 +200,60 @@ export function adminGiftRoutes(deps: AdminDeps) {
     });
     await changed();
     return c.json({ gifts: await listAdminGifts(db) });
+  });
+
+  /** Lote: mostrar/ocultar e/ou mudar a categoria (validada contra gifts.categories). */
+  app.patch("/bulk", async (c) => {
+    const parsed = GiftBulkInput.safeParse(await readJson(c));
+    if (!parsed.success) return invalid(c, parsed.error.issues);
+    const { ids, active, category } = parsed.data;
+    if (category !== undefined) {
+      const cats = await readCategories(db);
+      if (!cats.some((cat) => cat.slug === category)) {
+        return invalid(c, [{ message: "Categoria desconhecida: escolha uma da lista." }]);
+      }
+    }
+    const affected = await db.transaction(async (tx) => {
+      const [res] = await tx
+        .update(gifts)
+        .set({
+          ...(active !== undefined && { active }),
+          ...(category !== undefined && { category }),
+        })
+        .where(inArray(gifts.id, ids));
+      return res.affectedRows;
+    });
+    await changed();
+    const result: AdminBulkResult = { ok: true, affected };
+    return c.json({ ...result, gifts: await listAdminGifts(db) });
+  });
+
+  /** Cópia oculta "(cópia)", cotas zeradas, foto copiada para um arquivo novo. */
+  app.post("/:id{[0-9]+}/duplicate", async (c) => {
+    const id = Number(c.req.param("id"));
+    const [current] = await db.select().from(gifts).where(eq(gifts.id, id));
+    if (!current) return notFound(c, "Presente");
+    const suffix = " (cópia)";
+    const title = current.title.slice(0, 191 - suffix.length) + suffix;
+    const image = await copyUpload(uploadDir, current.image);
+    const [res] = await db.insert(gifts).values({
+      slug: await uniqueSlug(db, title),
+      title,
+      description: current.description,
+      image,
+      priceCents: current.priceCents,
+      openAmount: current.openAmount,
+      quotaTotal: current.quotaTotal,
+      quotaSold: 0,
+      category: current.category,
+      tileDesign: current.tileDesign,
+      active: false,
+      sort: await nextSort(db),
+    });
+    // Oculto: o site não muda, mas a revalidação é barata e mantém o padrão.
+    await changed();
+    const gift = (await listAdminGifts(db)).find((g) => g.id === res.insertId);
+    return c.json({ gift }, 201);
   });
 
   app.put("/:id{[0-9]+}", async (c) => {

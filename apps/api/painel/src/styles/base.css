@@ -1,0 +1,175 @@
+/*
+ * Base do painel: corpo, foco, utilitários e um reset mínimo (as telas definem margens e tamanhos
+ * dos próprios títulos e parágrafos).
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.2;
+}
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--texto);
+  font-family: var(--fonte);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+:root {
+  font-family: var(--fonte);
+}
+
+a {
+  color: var(--enfase);
+}
+a:hover {
+  color: var(--marinho);
+}
+
+:focus-visible {
+  outline: 2px solid var(--enfase);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Página parada atrás de modal/gaveta/folha (sem pular para o topo ao abrir). */
+:root:has(dialog[open]:modal) {
+  overflow: hidden;
+}
+
+button {
+  font-family: inherit;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+kbd {
+  font: 500 12px var(--fonte);
+  color: var(--suave);
+  background: var(--neutro-fundo);
+  border: 1px solid var(--borda);
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+
+/* ------------------------------------------------------------ utilitários */
+
+.so-leitor {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.rotulo {
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--suave);
+}
+
+.sutil {
+  color: var(--suave);
+}
+.sutil-p {
+  font-size: 13px;
+  color: var(--suave);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.titulo-pagina {
+  font-family: var(--fonte-titulo);
+  font-variant-numeric: lining-nums;
+  font-weight: 600;
+  font-size: 34px;
+  line-height: 1.15;
+  color: var(--texto);
+  margin: 0;
+}
+.titulo-modal {
+  font-family: var(--fonte-titulo);
+  font-variant-numeric: lining-nums;
+  font-weight: 600;
+  font-size: 26px;
+  line-height: 1.15;
+  color: var(--texto);
+  margin: 0;
+}
+.titulo-secao {
+  font-family: var(--fonte-titulo);
+  font-variant-numeric: lining-nums;
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--texto);
+  margin: 0;
+}
+.numero-destaque {
+  font-family: var(--fonte-titulo);
+  font-weight: 600;
+  font-size: 40px;
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.cartao {
+  background: var(--branco);
+  border: 1px solid var(--borda);
+  border-radius: var(--r-cartao);
+  padding: 18px 20px;
+}
+
+.pilha {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pilha--16 {
+  gap: 16px;
+}
+.linha-flex {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

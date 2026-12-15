@@ -45,7 +45,12 @@ export async function readReminderSettings(db: Database): Promise<ReminderSettin
   return parsed.success ? parsed.data : DEFAULT_REMINDER_SETTINGS;
 }
 
-export async function saveReminderSettings(db: Database, value: ReminderSettings): Promise<void> {
+export async function saveReminderSettings(
+  db: Database,
+  value: ReminderSettings,
+  /** Nome de quem salvou pelo painel (settings.updated_by). */
+  by: string | null = null,
+): Promise<void> {
   const clean: ReminderSettings = {
     enabled: value.enabled,
     daysBefore: [...new Set(value.daysBefore)].sort((a, b) => b - a),
@@ -53,8 +58,8 @@ export async function saveReminderSettings(db: Database, value: ReminderSettings
   // Privada (is_public = false): não entra em GET /api/site.
   await db
     .insert(settings)
-    .values({ key: SETTINGS_KEY, value: clean, isPublic: false })
-    .onDuplicateKeyUpdate({ set: { value: clean, updatedAt: new Date() } });
+    .values({ key: SETTINGS_KEY, value: clean, isPublic: false, updatedBy: by })
+    .onDuplicateKeyUpdate({ set: { value: clean, updatedAt: new Date(), updatedBy: by } });
 }
 
 async function readDeadline(db: Database): Promise<Date> {

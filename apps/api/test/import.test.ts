@@ -193,24 +193,42 @@ describe("listas", () => {
       );
   });
 
-  it("buffet com totais por faixa etária", async () => {
+  it("buffet com totais por faixa etária e restrição alimentar (só no buffet)", async () => {
+    await db
+      .update(guests)
+      .set({ dietaryNotes: "Sem lactose" })
+      .where(eq(guests.name, `Ana Import ${run}`));
     const res = await get("/invitations/lists/buffet");
     const { list } = (await res.json()) as { list: GuestList };
-    expect(list.columns).toEqual(["Convidado", "Convite", "Adulto/criança", "Faixa etária"]);
-    expect(list.rows).toContainEqual([`Ana Import ${run}`, `Família Import ${run}`, "Adulto", ""]);
+    expect(list.columns).toEqual([
+      "Convidado",
+      "Convite",
+      "Adulto/criança",
+      "Faixa etária",
+      "Restrição alimentar",
+    ]);
+    expect(list.rows).toContainEqual([
+      `Ana Import ${run}`,
+      `Família Import ${run}`,
+      "Adulto",
+      "",
+      "Sem lactose",
+    ]);
     expect(list.rows).toContainEqual([
       `Lia Import ${run}`,
       `Família Import ${run}`,
       "Criança",
       "3 a 7 anos",
+      "",
     ]);
-    expect(list.summary.map((s) => s.label)).not.toContain("Com restrição");
+    expect(list.summary.map((s) => s.label)).toContain("Com restrição alimentar");
     // Criança sem faixa etária: aparece como "Não informada", com total e aviso próprios.
     expect(list.rows).toContainEqual([
       `Téo Import ${run}`,
       `Sem Lado Import ${run}`,
       "Criança",
       "Não informada",
+      "",
     ]);
     expect(list.summary.map((s) => s.label)).toContain("Crianças sem faixa etária");
     expect(list.warning).toMatch(/sem faixa etária/);
@@ -229,6 +247,9 @@ describe("listas", () => {
     const text = await portaria.text();
     expect(text).toContain(`Rui Import ${run};Amigo Import ${run};Adulto;`);
     expect(text).not.toContain("99999-0001");
+    // Dado de saúde nunca vai para a portaria.
+    expect(text).not.toContain("Sem lactose");
+    expect(text).not.toContain("Restrição");
     expect((await get("/invitations/lists/outra")).status).toBe(404);
   });
 });

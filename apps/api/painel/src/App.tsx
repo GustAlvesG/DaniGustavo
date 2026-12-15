@@ -1,83 +1,136 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { SESSION_EXPIRED } from "./api.ts";
 import { authClient, describeError } from "./auth-client.ts";
-import { Configuracoes } from "./pages/Configuracoes.tsx";
-import { Conta } from "./pages/Conta.tsx";
-import { ConviteDetalhe, ConviteForm, Convites } from "./pages/Convites.tsx";
-import { ConvitesQr } from "./pages/ConvitesQr.tsx";
-import { Importar } from "./pages/Importar.tsx";
-import { Listas } from "./pages/Listas.tsx";
-import { Dashboard } from "./pages/Dashboard.tsx";
-import { Lembretes } from "./pages/Lembretes.tsx";
-import { Pedidos } from "./pages/Pedidos.tsx";
-import { Presentes } from "./pages/Presentes.tsx";
-import { Recados } from "./pages/Recados.tsx";
-import { ToastProvider } from "./ui.tsx";
+import { limparTudo } from "./data.ts";
+import { ModaisGlobais } from "./modals/ModaisGlobais.tsx";
+import { TelaConfiguracoes } from "./pages/configuracoes/TelaConfiguracoes.tsx";
+import { TelaConvites } from "./pages/convites/TelaConvites.tsx";
+import { TelaInicio } from "./pages/inicio/TelaInicio.tsx";
+import { TelaPedidos } from "./pages/pedidos/TelaPedidos.tsx";
+import { TelaPresentes } from "./pages/presentes/TelaPresentes.tsx";
+import { TelaRecados } from "./pages/recados/TelaRecados.tsx";
+import {
+  caminhoDe,
+  chaveDeRolagem,
+  navegar,
+  redirecionarLegado,
+  useRota,
+  type ModalGlobal,
+  type Rota,
+} from "./router.ts";
+import type { AcaoRapida } from "./shell/CommandPalette.tsx";
+import { useCasca } from "./shell/contexto.ts";
+import { Shell } from "./shell/Shell.tsx";
+import { TopBar } from "./shell/TopBar.tsx";
+import { Carregando, EmptyState, Field, FormError, Input } from "./ui/index.ts";
+import { ToastProvider } from "./ui/Toast.tsx";
 
-/* ------------------------------------------------------------------------ */
-/* Rotas por hash (#/convites/12): sem roteador, o servidor só entrega index */
-/* ------------------------------------------------------------------------ */
-
-function useHashPath(): string {
-  const read = () => window.location.hash.replace(/^#/, "") || "/";
-  const [path, setPath] = useState(read);
-  useEffect(() => {
-    const on = () => {
-      setPath(read());
-      window.scrollTo(0, 0);
-    };
-    window.addEventListener("hashchange", on);
-    return () => window.removeEventListener("hashchange", on);
-  }, []);
-  return path;
-}
-
-const NAV = [
-  { href: "/", label: "Início" },
-  { href: "/convites", label: "Convites" },
-  { href: "/presentes", label: "Presentes" },
-  { href: "/pedidos", label: "Pedidos" },
-  { href: "/recados", label: "Recados" },
-  { href: "/lembretes", label: "Lembretes" },
-  { href: "/configuracoes", label: "Configurações" },
-];
-
-function Page({ path }: { path: string }) {
-  // "#/convites/qr?ids=1,2": a parte depois do "?" vai para a página.
-  const [route = "", query = ""] = path.split("?");
-  const parts = route.split("/").filter(Boolean);
-  const [section, id, extra] = parts;
-  switch (section) {
-    case undefined:
-      return <Dashboard />;
+/** Cada tela traz a própria barra superior (trilha, título, ações). */
+function TelaAtual({ rota }: { rota: Rota }) {
+  switch (rota.tela) {
+    case "inicio":
+      return <TelaInicio />;
     case "convites":
-      if (id === "novo") return <ConviteForm />;
-      if (id === "importar") return <Importar />;
-      if (id === "qr") return <ConvitesQr query={query} />;
-      if (id === "listas") return <Listas kind={extra ?? "buffet"} />;
-      if (id && extra === "editar") return <ConviteForm id={Number(id)} />;
-      if (id) return <ConviteDetalhe id={Number(id)} />;
-      return <Convites />;
+      return <TelaConvites />;
     case "presentes":
-      return <Presentes />;
+      return <TelaPresentes />;
     case "pedidos":
-      return <Pedidos openId={id} />;
+      return <TelaPedidos />;
     case "recados":
-      return <Recados />;
-    case "lembretes":
-      return <Lembretes />;
+      return <TelaRecados />;
     case "configuracoes":
-      return <Configuracoes />;
-    case "conta":
-      return <Conta />;
-    default:
+      return <TelaConfiguracoes />;
+    case null:
       return (
-        <div className="stack">
-          <h1>Página não encontrada</h1>
-          <a href="#/">Voltar ao início</a>
-        </div>
+        <>
+          <TopBar titulo="Página não encontrada" />
+          <EmptyState
+            icon="buscar"
+            title="Esse endereço não existe no painel."
+            text="Pode ter sido um link antigo. Volte ao início e siga pelo menu."
+            action={
+              <a className="btn" href="#/">
+                Voltar ao início
+              </a>
+            }
+          />
+        </>
       );
   }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Painel logado                                                             */
+/* ------------------------------------------------------------------------ */
+
+function Painel({ usuario }: { usuario: { name: string; email: string } }) {
+  const rota = useRota();
+  const [modal, setModal] = useState<ModalGlobal | null>(null);
+
+  // Só a troca de tela volta ao topo; abrir/fechar gaveta mantém a posição da lista.
+  const chave = chaveDeRolagem(rota);
+  useEffect(() => window.scrollTo(0, 0), [chave]);
+
+  // Hashes antigos (#/convites/novo, /importar, /qr, /listas, #/lembretes, #/conta) viram a tela
+  // nova + o modal equivalente.
+  useEffect(() => {
+    const r = redirecionarLegado(rota.caminho);
+    if (!r) return;
+    navegar(r.caminho, { substituir: true });
+    setModal(r.modal);
+  }, [rota.caminho]);
+
+  const abrirModal = useCallback((m: ModalGlobal) => setModal(m), []);
+
+  const sair = useCallback(async () => {
+    await authClient.signOut();
+    limparTudo();
+    navegar("/", { substituir: true });
+  }, []);
+
+  const acoes = useMemo<AcaoRapida[]>(
+    () => [
+      {
+        id: "novo-convite",
+        label: "Novo convite",
+        executar: () => abrirModal({ tipo: "convite-novo" }),
+      },
+      {
+        id: "novo-presente",
+        label: "Novo presente",
+        executar: () => navegar(caminhoDe("presentes", "novo")),
+      },
+      {
+        id: "lembretes",
+        label: "Enviar lembretes",
+        executar: () => abrirModal({ tipo: "lembretes" }),
+      },
+      {
+        id: "exportar",
+        label: "Exportar convidados (planilha)",
+        executar: () => window.location.assign("/api/admin/invitations/export.csv?status=all"),
+      },
+    ],
+    [abrirModal],
+  );
+
+  return (
+    <Shell usuario={usuario} rota={rota} acoes={acoes} onModal={abrirModal} onSair={sair}>
+      <TelaAtual rota={rota} />
+      <ModaisGlobais modal={modal?.tipo === "conta" ? null : modal} onChange={(m) => setModal(m)} />
+      {modal?.tipo === "conta" && <AbrirConta onDone={() => setModal(null)} />}
+    </Shell>
+  );
+}
+
+/** Pedido de abrir a conta (modal da casca) vindo de abrirModal({ tipo: "conta" }) ou #/conta. */
+function AbrirConta({ onDone }: { onDone: () => void }) {
+  const { abrirConta } = useCasca();
+  useEffect(() => {
+    abrirConta();
+    onDone();
+  }, [abrirConta, onDone]);
+  return null;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -98,83 +151,18 @@ export function App() {
 
   if (!loaded) {
     return (
-      <main className="shell shell--center">
-        <p className="muted">Carregando…</p>
+      <main className="entrada">
+        <Carregando label="Abrindo o painel…" />
       </main>
     );
   }
 
   return data ? (
     <ToastProvider>
-      <Shell user={data.user} />
+      <Painel usuario={data.user} />
     </ToastProvider>
   ) : (
     <Login />
-  );
-}
-
-function Brand() {
-  return (
-    <a className="brand" href="#/" aria-label="Painel Dani e Gustavo, início">
-      <span className="brand__mark" aria-hidden="true">
-        D&nbsp;&amp;&nbsp;G
-      </span>
-      <span className="brand__label">Painel</span>
-    </a>
-  );
-}
-
-function Shell({ user }: { user: { name: string; email: string } }) {
-  const path = useHashPath();
-  const section = `/${path.split("/")[1] ?? ""}`;
-  const [signingOut, setSigningOut] = useState(false);
-  // No celular o menu rola de lado: mantém a seção atual à vista.
-  useEffect(() => {
-    document
-      .querySelector('.nav a[aria-current="page"]')
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [section]);
-
-  return (
-    <div className="app">
-      <a className="skip" href="#conteudo">
-        Pular para o conteúdo
-      </a>
-      <header className="topbar">
-        <Brand />
-        <div className="topbar__user">
-          <a href="#/conta" className="topbar__name" title={user.email}>
-            {user.name}
-          </a>
-          <button
-            className="button button--ghost button--small"
-            disabled={signingOut}
-            onClick={async () => {
-              setSigningOut(true);
-              await authClient.signOut();
-              setSigningOut(false);
-              window.location.hash = "/";
-            }}
-          >
-            Sair
-          </button>
-        </div>
-      </header>
-      <nav className="nav" aria-label="Seções do painel">
-        <ul>
-          {NAV.map((item) => (
-            <li key={item.href}>
-              <a href={`#${item.href}`} aria-current={section === item.href ? "page" : undefined}>
-                {item.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <main className="content" id="conteudo" tabIndex={-1}>
-        <Page path={path} />
-      </main>
-    </div>
   );
 }
 
@@ -194,40 +182,36 @@ function Login() {
   }
 
   return (
-    <main className="shell shell--center">
-      <section className="card card--narrow">
-        <div className="login-brand" aria-hidden="true">
-          <span className="brand__mark">D&nbsp;&amp;&nbsp;G</span>
+    <main className="entrada">
+      <section className="entrada__cartao cartao" aria-labelledby="entrada-titulo">
+        <div className="entrada__marca" aria-hidden="true">
+          D &amp; G
         </div>
-        <form onSubmit={onSubmit} className="stack">
-          <h1>Entrar no painel</h1>
-          <p className="muted">Acesso só para os noivos.</p>
-          <label className="field">
-            <span className="field__label">E-mail</span>
-            <input
+        <h1 className="titulo-pagina" id="entrada-titulo">
+          Entrar no painel
+        </h1>
+        <p className="sutil">Acesso só para os noivos.</p>
+        <form onSubmit={onSubmit} className="pilha">
+          <Field label="E-mail">
+            <Input
               type="email"
               autoComplete="username"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-          </label>
-          <label className="field">
-            <span className="field__label">Senha</span>
-            <input
+          </Field>
+          <Field label="Senha">
+            <Input
               type="password"
               autoComplete="current-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-          </label>
-          {error && (
-            <p className="alert alert--error" role="alert">
-              {error}
-            </p>
-          )}
-          <button className="button button--block" type="submit" disabled={busy}>
+          </Field>
+          <FormError message={error} />
+          <button className="btn btn--primario btn--bloco" type="submit" disabled={busy}>
             {busy ? "Entrando…" : "Entrar"}
           </button>
         </form>

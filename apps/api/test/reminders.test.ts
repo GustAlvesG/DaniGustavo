@@ -270,6 +270,28 @@ describe("painel (/api/admin/reminders)", () => {
       body: JSON.stringify({ enabled: true, daysBefore: [0] }),
     });
     expect(bad.status).toBe(422);
+    const [row] = await db.select().from(settings).where(eq(settings.key, "reminders"));
+    expect(row?.updatedBy).toBe("Teste");
     await saveReminderSettings(db, DEFAULT_REMINDER_SETTINGS);
+  });
+
+  it("envia só para os convites selecionados (invitationIds)", async () => {
+    await clearSent();
+    sent.length = 0;
+    clock = day("2027-02-05");
+    const res = await admin("/send", {
+      method: "POST",
+      body: JSON.stringify({ invitationIds: [ids.a, ids.sem, ids.resp] }),
+    });
+    expect(res.status).toBe(200);
+    // "sem" não tem e-mail e "resp" já respondeu: só "a" recebe.
+    expect(await res.json()).toMatchObject({ sent: 1, failed: 0 });
+    expect(to()).toEqual([emailOf("a")]);
+    const bad = await admin("/send", {
+      method: "POST",
+      body: JSON.stringify({ invitationIds: [] }),
+    });
+    expect(bad.status).toBe(422);
+    await clearSent();
   });
 });

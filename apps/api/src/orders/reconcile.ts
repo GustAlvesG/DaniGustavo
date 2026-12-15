@@ -48,9 +48,14 @@ export type RefundOutcome =
 
 /**
  * Reembolso pelo painel: pede ao provedor e aplica o resultado (pedido `refunded`, cotas
- * devolvidas). O recado que veio com o presente sai do mural.
+ * devolvidas). Grava quando foi e o motivo (`note`). O recado que veio com o presente sai do
+ * mural e fica oculto (não volta para a fila de pendentes).
  */
-export async function refundOrder(deps: OrderDeps, publicId: string): Promise<RefundOutcome> {
+export async function refundOrder(
+  deps: OrderDeps,
+  publicId: string,
+  note: string | null = null,
+): Promise<RefundOutcome> {
   const [order] = await deps.db.select().from(giftOrders).where(eq(giftOrders.publicId, publicId));
   if (!order) return { ok: false, status: 404, message: "Pedido não encontrado." };
   if (order.status !== "paid" || !order.providerOrderId) {
@@ -89,7 +94,15 @@ export async function refundOrder(deps: OrderDeps, publicId: string): Promise<Re
     };
   }
   await applyCharge(deps, { ...charge, externalReference: order.publicId });
-  await deps.db.update(messages).set({ approved: false }).where(eq(messages.giftOrderId, order.id));
+  const moment = deps.now();
+  await deps.db
+    .update(giftOrders)
+    .set({ refundedAt: moment, refundNote: note })
+    .where(eq(giftOrders.id, order.id));
+  await deps.db
+    .update(messages)
+    .set({ approved: false, hiddenAt: moment })
+    .where(eq(messages.giftOrderId, order.id));
   const [fresh] = await deps.db.select().from(giftOrders).where(eq(giftOrders.id, order.id));
   return { ok: true, order: fresh ?? null };
 }
