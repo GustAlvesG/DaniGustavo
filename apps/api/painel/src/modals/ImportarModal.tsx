@@ -313,7 +313,8 @@ export function ImportarModal({
             <strong className="cv-peso">
               {nProntos === 1 ? "1 está pronto" : `${nProntos} estão prontos`}
             </strong>
-            {nExiste > 0 && `; ${plural(nExiste, "já existe", "já existem")} e fica de fora`}
+            {nExiste > 0 &&
+              `; ${plural(nExiste, "já existe e fica", "já existem e ficam")} de fora`}
             {nErro > 0 && `; ${plural(nErro, "tem erros", "têm erros")}`}.
           </p>
           {previa.errorCount > 0 && (
