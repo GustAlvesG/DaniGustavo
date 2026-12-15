@@ -86,7 +86,9 @@ export function ListasModal({
   const aba = onListaChange ? tipo : ativa;
   const escolher = (t: TipoLista) => (onListaChange ? onListaChange(t) : setAtiva(t));
 
-  useEffect(() => setAtiva(tipo), [tipo]);
+  useEffect(() => {
+    setAtiva(tipo);
+  }, [tipo]);
 
   // Busca de novo toda vez que o modal abre (a lista muda quando chegam respostas).
   useEffect(() => {

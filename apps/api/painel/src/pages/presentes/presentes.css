@@ -251,8 +251,10 @@
 }
 
 /* ---- modal de edição */
-dialog.janela.pr-janela {
-  width: min(1040px, calc(100% - 32px));
+@media (min-width: 900px) {
+  dialog.janela.pr-janela {
+    width: min(1040px, calc(100% - 32px));
+  }
 }
 .pr-form {
   display: flex;

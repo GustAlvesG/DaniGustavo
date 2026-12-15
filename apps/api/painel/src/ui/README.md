@@ -1,4 +1,4 @@
-# Peças do painel (Fase B → Fase C)
+# Peças do painel
 
 Referência visual: `.screenshots/prototipo-painel/project/*.dc.html` e `SPEC.md`. Tudo em pt-BR,
 sem emoji, sem dependência nova. Importe de `../ui/index.ts`.
@@ -10,11 +10,9 @@ sem emoji, sem dependência nova. Importe de `../ui/index.ts`.
   `.titulo-pagina`, `.titulo-modal`, `.titulo-secao`, `.numero-destaque`, `.cartao`, `.pilha`,
   `.linha-flex`, `.so-leitor`).
 - `styles/components.css` peças abaixo. `styles/shell.css` casca.
-- Cada tela nova importa o próprio `pages/<tela>.css` com prefixo do bloco (ex.: `.cv-` em
-  Convites, `.pr-` em Presentes). Não reutilize nomes antigos (`.button`, `.modal`, `.field`,
-  `.card`, `.badge`, `.table`, `.tabs`, `.toast`, `.stack`): o `styles.css` antigo ainda está
-  carregado até a Fase D. Controles de formulário usam `className="ctl"` (via `Input`, `Select`,
-  `Textarea`) para vencer a regra global antiga de `input`.
+- Cada tela importa o próprio `pages/<tela>/<tela>.css` com prefixo do bloco (ex.: `.cv-` em
+  Convites, `.pr-` em Presentes). Controles de formulário usam `className="ctl"` (via `Input`,
+  `Select`, `Textarea`).
 
 ## Botões (CSS)
 
@@ -38,7 +36,8 @@ sem emoji, sem dependência nova. Importe de `../ui/index.ts`.
   gaveta à direita (tela toda no celular). `onPrev/onNext = null` desliga o botão; sem a prop
   some a navegação. Abas com setas do teclado.
 - `Popover({ button, label, role?: "dialog"|"menu", align?, width?, folgado?, open?, onOpenChange?, children })`
-  `children` pode ser `(fechar) => ...`. Itens: `MenuItem({ onClick, icon?, perigo?, checked? })`, `MenuSeparador`.
+  `children` pode ser `(fechar) => ...`. Fica em `position: fixed`, calculado pelo botão e preso à
+  janela (não é cortado pela tabela nem sai da tela no celular); abre para cima se não couber. Itens: `MenuItem({ onClick, icon?, perigo?, checked? })`, `MenuSeparador`.
 - Barra de listas: `Toolbar({ children, segunda? })`, `SearchInput({ value, onChange, label, placeholder? })`,
   `Segmented({ label, options: [{ value, label, count? }], value, onChange })`,
   `FilterPopover({ groups, value, onApply, counts? })` (rascunho; Limpar/Aplicar),
@@ -47,13 +46,13 @@ sem emoji, sem dependência nova. Importe de `../ui/index.ts`.
 - `DataTable({ itens, colunas, chave, label, ordem?, onOrdenar?, selecao?, onAbrir?, ativa?, minWidth?, vazio? })`.
   Coluna: `{ id, titulo, celula, ordenavel?, largura?, numerica? }`. Na coluna principal use
   `<RowTitle>` (botão que abre a linha pelo teclado). Clique em outros botões/links não abre.
-- `BulkBar({ count, actions: [{ label, onClick, perigo? }], onCancel, texto? })`.
+- `BulkBar({ count, actions: [{ label, onClick, perigo? }], onCancel, texto? })` (largura `max-content`).
 - `EmptyState({ title, text?, icon?, action?: { label, onClick } | ReactNode, solto? })`,
   `Carregando({ label? })`, `ErroCarga({ message, onRetry? })`.
 - `useToast()` → `toast("Link copiado.")`, `toast(texto, { tipo: "erro" })`,
   `toast(texto, { acao: { rotulo: "Desfazer", onClick } })`. Some em ~6 s; fica na camada do
-  topo (por cima de gaveta/modal), mas com modal aberto a ação do aviso não é clicável: mostre o
-  aviso depois de fechar o modal.
+  topo e é renderizado dentro do diálogo modal do topo (portal), então a ação continua clicável
+  com gaveta ou modal aberto.
 
 ## Estado e dados
 
@@ -69,4 +68,4 @@ sem emoji, sem dependência nova. Importe de `../ui/index.ts`.
   Anterior/Próximo `abrirItem(tela, id, { substituir: true })`. Não rola a página.
 - Casca (`shell/`): cada tela começa com `<TopBar titulo="Convites" acoes={...} />`.
   `useCasca()` → `{ usuario, abrirBusca, abrirConta, abrirModal({ tipo: "convite-novo" | ... }), sair }`.
-- Modais globais em `modals/` (esboços com TODO); `App.tsx` liga `MODAIS_NOVOS` na Fase C.
+- Modais globais em `modals/ModaisGlobais.tsx`, abertos por `useCasca().abrirModal(...)` ou pelos hashes antigos.

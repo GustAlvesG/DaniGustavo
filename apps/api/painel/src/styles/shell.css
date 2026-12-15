@@ -528,8 +528,10 @@ input.paleta__campo:not([type="checkbox"]) {
 }
 
 /* Modal da conta (480px como no protótipo). */
-.janela--conta {
-  width: min(480px, calc(100% - 32px));
+@media (min-width: 900px) {
+  .janela--conta {
+    width: min(480px, calc(100% - 32px));
+  }
 }
 
 @media (max-width: 899px) {

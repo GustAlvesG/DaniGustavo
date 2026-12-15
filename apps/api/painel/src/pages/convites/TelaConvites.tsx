@@ -275,18 +275,12 @@ export function TelaConvites() {
         );
         invalidar("invitations", "dashboard", "activity");
         setConfirmar(null);
-        // Com a gaveta aberta o aviso não é clicável: o link novo já aparece nela.
-        toast(
-          "Novo link gerado. Reenviem para a família.",
-          gavetaAberta
-            ? undefined
-            : {
-                acao: {
-                  rotulo: "Copiar link",
-                  onClick: () => void navigator.clipboard.writeText(r.invitation.link),
-                },
-              },
-        );
+        toast("Novo link gerado. Reenviem para a família.", {
+          acao: {
+            rotulo: "Copiar link",
+            onClick: () => void navigator.clipboard.writeText(r.invitation.link),
+          },
+        });
       } else {
         const r = await send<ReminderSendResult>("POST", "/reminders/send", {
           invitationIds: confirmar.ids,

@@ -165,7 +165,9 @@ function AbaConvidados({ convite, onEditar }: { convite: AdminInvitation; onEdit
   const semFaixa = convite.guests.filter((g) => g.isChild && !g.ageRange);
   // Rascunho das restrições: salva ao sair do campo (ou Enter).
   const [dietas, setDietas] = useState<Record<number, string>>({});
-  useEffect(() => setDietas({}), [convite.id]);
+  useEffect(() => {
+    setDietas({});
+  }, [convite.id]);
 
   async function responder(g: AdminGuest, status: RsvpStatus) {
     if (g.rsvpStatus === status) return;

@@ -69,7 +69,11 @@ function Painel({ usuario }: { usuario: { name: string; email: string } }) {
 
   // Só a troca de tela volta ao topo; abrir/fechar gaveta mantém a posição da lista.
   const chave = chaveDeRolagem(rota);
-  useEffect(() => window.scrollTo(0, 0), [chave]);
+  // Chaves no corpo: no Chrome novo o scrollTo devolve uma Promise, e o React trataria o valor
+  // devolvido pelo efeito como função de limpeza.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [chave]);
 
   // Hashes antigos (#/convites/novo, /importar, /qr, /listas, #/lembretes, #/conta) viram a tela
   // nova + o modal equivalente.

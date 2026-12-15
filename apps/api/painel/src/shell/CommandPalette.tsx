@@ -61,7 +61,9 @@ function Conteudo({ onClose, acoes }: { onClose: () => void; acoes: readonly Aca
   const presentes = useDados("gifts");
   const pedidos = useDados("orders");
 
-  useEffect(() => campo.current?.focus(), []);
+  useEffect(() => {
+    campo.current?.focus();
+  }, []);
 
   const grupos = useMemo<Grupo[]>(() => {
     const q = busca.trim();

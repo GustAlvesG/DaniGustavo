@@ -103,7 +103,9 @@ export function Shell({
   }, []);
 
   // Trocar de tela fecha as folhas do celular.
-  useEffect(() => setFolha(null), [rota.tela]);
+  useEffect(() => {
+    setFolha(null);
+  }, [rota.tela]);
 
   const abrirConta = useCallback(() => {
     setFolha(null);
