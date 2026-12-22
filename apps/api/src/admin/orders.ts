@@ -13,6 +13,7 @@ import {
 import {
   AdminOrdersQuery,
   ERROR_CODES,
+  orderTotalCents,
   RefundInput,
   type AdminOrder,
   type AdminOrderDetail,
@@ -38,7 +39,9 @@ function orderDto(order: OrderRow, gift: Pick<GiftRow, "id" | "title">): AdminOr
     quantity: order.quantity,
     amountCents: order.amountCents,
     feeCents: order.feeCents,
-    totalCents: order.amountCents + order.feeCents,
+    interestCents: order.interestCents,
+    installments: order.installments,
+    totalCents: orderTotalCents(order),
     buyerName: order.buyerName,
     buyerEmail: order.buyerEmail,
     message: order.message,

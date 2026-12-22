@@ -18,6 +18,7 @@ import {
   casaPedido,
   codigoCurto,
   indicadores,
+  rotuloForma,
   semanas,
 } from "../../lib/pedidos.ts";
 import { contar, inicial } from "../../lib/texto.ts";
@@ -632,7 +633,7 @@ function TabelaPedidos({
                 <td>
                   <span className="pd-forma">
                     <Icon name={p.method === "pix" ? "dinheiro" : "pedidos"} />
-                    {ROTULO_METODO[p.method]}
+                    {rotuloForma(p)}
                   </span>
                 </td>
                 <td className="tabela__col-num">
@@ -742,7 +743,7 @@ function DetalhePedido({
   }
 
   const cartao = o.method === "card";
-  const { taxaCents, liquidoCents } = liquidoDoPedido(o, taxa);
+  const { taxaCents, jurosCents, liquidoCents } = liquidoDoPedido(o, taxa);
   const cobrou = o.status === "paid" || o.status === "refunded";
   const prov = ROTULO_PROVEDOR[o.status];
   const passos = linhaTempo(o);
@@ -783,7 +784,7 @@ function DetalhePedido({
         <span className="pd-g-total__sub">
           {o.gift.title}
           {livre ? " · valor livre" : ` · ${contar(o.quantity, "cota", "cotas")}`} ·{" "}
-          {ROTULO_METODO[o.method]}
+          {rotuloForma(o)}
         </span>
       </div>
 
@@ -811,6 +812,15 @@ function DetalhePedido({
                 : "Cobrada só se for pago"}
           </dd>
         </div>
+        {o.interestCents > 0 && (
+          <div>
+            <dt>Juros</dt>
+            <dd>
+              {formatBRL(o.interestCents)} do parcelamento em {o.installments}x, pagos pelo
+              convidado
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Líquido</dt>
           <dd>
@@ -874,6 +884,12 @@ function DetalhePedido({
             <dt>Taxa</dt>
             <dd>{formatBRL(cartao && cobrou ? taxaCents : 0)}</dd>
           </div>
+          {jurosCents > 0 && (
+            <div>
+              <dt>Juros</dt>
+              <dd>{formatBRL(jurosCents)}</dd>
+            </div>
+          )}
           <div>
             <dt>{o.status === "refunded" ? "Devolvido" : "Líquido"}</dt>
             <dd>

@@ -116,6 +116,9 @@ mostrar/ocultar. A tabela abaixo é a referência das colunas (para o Drizzle St
 - **Categorias**: chave `gifts.categories` em `settings` (lista de `{ slug, label }`).
 - **Taxa do cartão** ("Quero cobrir a taxa"): chave `payments.card_fee_percent` em `settings`
   (ex.: `4.98`). Coloque o percentual real do seu plano no Asaas.
+- **Juros do parcelamento**: chave `payments.installment_fees` em `settings`, editável no
+  painel (**Configurações → Presentes → Pagamento**). Detalhes em
+  [§6 → Parcelamento no cartão](#parcelamento-no-cartão).
 - Pedido em aberto segura as cotas por **30 minutos**; depois disso a API expira o pedido
   sozinha (rotina a cada 5 minutos) e devolve as cotas.
 - Quando um presente é pago, a API manda o comprovante ao convidado e avisa os noivos por e-mail
@@ -138,15 +141,45 @@ aprova, `4000 0000 0000 0002` recusa (qualquer nome, validade futura e CVV). O l
   o documento de quem paga; o campo só aparece com o Asaas ligado, valida os dígitos e explica o
   porquê). O CPF é repassado ao Asaas para criar o cliente e **não fica guardado** no banco nem
   nos logs. A tela mostra o QR e o copia e cola do Asaas e confere o status a cada 3 s.
-- **Cartão**: o botão "Pagar com cartão" leva à **fatura segura do Asaas**, onde a pessoa digita o
-  cartão e escolhe as parcelas. Os dados do cartão nunca passam pelo site nem pela API. A taxa
-  ("Quero cobrir a taxa") continua valendo: o valor da fatura já vem com ela.
+- **Cartão**: a pessoa escolhe as parcelas **na nossa tela** (veja abaixo) e o botão "Pagar com
+  cartão" leva à **fatura segura do Asaas**, onde ela só digita o cartão. Os dados do cartão
+  nunca passam pelo site nem pela API. A taxa ("Quero cobrir a taxa") continua valendo: o valor
+  da fatura já vem com ela e com os juros do parcelamento.
 - **Confirmação**: pelo webhook. Sem webhook (ex.: em desenvolvimento sem túnel), a tela de
   pagamento e a rotina de expiração também conferem o status no Asaas, então o pedido aparece
   pago do mesmo jeito, só com alguns segundos de atraso.
 - **Expiração**: o QR do Asaas valeria por meses; quando o pedido passa dos 30 minutos, a API
   apaga as cobranças abertas no Asaas. Pago por um caminho (Pix ou cartão), a outra cobrança
   aberta também é apagada.
+
+### Parcelamento no cartão
+
+- Até **12x**, fixo. Opções com parcela menor que **R$ 5,00** (mínimo do Asaas) não aparecem.
+- **À vista não tem acréscimo.** De 2x a 12x, quem paga cobre os juros do parcelamento, por uma
+  tabela de percentuais por número de parcelas: painel → **Configurações → Presentes →
+  Pagamento → Juros do parcelamento no cartão**. A tabela mostra o exemplo de um presente de
+  R$ 100,00 em cada faixa. Os valores que vêm de fábrica são **provisórios**: confira com as
+  taxas de parcelamento da sua conta Asaas (2x a 6x e 7x a 12x têm tarifas diferentes; se usar
+  antecipação, some o custo dela) e ajuste.
+- A conta, sempre feita de novo na API (o total nunca vem do navegador), está em
+  `cardInstallmentPlan` (`packages/shared/src/gifts.ts`):
+  1. base = presente + taxa do cartão, se a pessoa marcou "Quero cobrir a taxa";
+  2. juros = base × percentual da tabela, arredondado **para cima** (centavos);
+  3. total = base + juros. Esse é o `totalValue` enviado ao Asaas, exato;
+  4. a tela mostra "N x de R$ X" com a parcela arredondada **para baixo**; a diferença de
+     centavos fica na última parcela, como o Asaas faz.
+- No Asaas o parcelado é um **parcelamento** com uma cobrança por parcela. O pedido guarda o id
+  do parcelamento: a confirmação de qualquer parcela marca o pedido como pago uma vez só, pelo
+  total; o estorno pelo painel devolve todas as parcelas; um pedido que expira (ou que é pago no
+  Pix) apaga o parcelamento aberto. Mudar as parcelas antes de pagar apaga a fatura anterior e
+  gera outra.
+- O pedido mostra as parcelas e os juros no painel (**Pedidos**) e no comprovante. Se a pessoa
+  escolher parcelas no cartão e acabar pagando no Pix, taxa e juros somem do pedido.
+- **Conferir no sandbox** antes de publicar: (1) uma fatura em 3x paga com cartão de teste
+  cobra o total de uma vez e confirma o pedido; (2) quais webhooks chegam (`PAYMENT_CONFIRMED`
+  de todas as parcelas de uma vez ou só da primeira) e que o pedido não é aplicado duas vezes;
+  (3) o estorno pelo painel devolve todas as parcelas; (4) o centavo de diferença fica mesmo na
+  última parcela.
 
 ### Ativar o Asaas
 
@@ -191,7 +224,7 @@ aprova, `4000 0000 0000 0002` recusa (qualquer nome, validade futura e CVV). O l
    simples, `ASAAS_API_KEY='$aact_prod_...'`, por causa do Docker Compose; ver
    [DEPLOY.md](DEPLOY.md) §10). Faça um Pix de R$ 5 e estorne
    pelo painel dos noivos para conferir. Ajuste `payments.card_fee_percent` para a taxa de cartão
-   do seu plano no Asaas.
+   do seu plano no Asaas e a tabela de juros do parcelamento para as taxas de parcelado.
 
 Atenção: com a chave de produção em desenvolvimento, todo Pix ou cartão gerado no site local é
 uma cobrança real (a API avisa no log). Para testar, use a chave do sandbox.
@@ -357,7 +390,8 @@ Cada bloco tem o próprio botão de salvar e é validado antes de ir para o site
 - **Locais**: cerimônia e recepção (nome, horário, endereço, link do mapa opcional, latitude e
   longitude). Sem link, o site monta o do Google Maps pelo endereço.
 - **Contato**: WhatsApp da Dani e do Gustavo (só números, com 55 e DDD; cada um é opcional) e frase.
-- **Presentes e pagamento**: taxa do cartão (%) e categorias da lista.
+- **Presentes e pagamento**: taxa do cartão (%), juros do parcelamento (2x a 12x) e categorias
+  da lista.
 - **Programação**, **Traje** (só o texto), **Hospedagem**, **Dúvidas** e
   **Compartilhamento** (título e descrição do link).
 - **Avançado**: nossa história, galeria e manual dos padrinhos (este em JSON). As fotos em si

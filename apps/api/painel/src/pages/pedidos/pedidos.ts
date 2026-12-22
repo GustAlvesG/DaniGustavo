@@ -12,7 +12,7 @@ import {
 import { formatBRL, formatDateTime, parseBRL } from "../../format.ts";
 import { diaLocal, numeroDia } from "../../lib/datas.ts";
 import { ordenar, type Direcao, type Ordem } from "../../lib/ordenar.ts";
-import { ROTULO_METODO, ROTULO_STATUS, type Tom } from "../../lib/pedidos.ts";
+import { ROTULO_METODO, ROTULO_STATUS, rotuloForma, type Tom } from "../../lib/pedidos.ts";
 
 export type Periodo = "tudo" | "7" | "30" | "datas";
 
@@ -178,14 +178,24 @@ export function totalFiltrado(lista: readonly AdminOrder[]): TotalFiltrado {
   return { quantidade: lista.length, totalCents, pagoCents };
 }
 
-/** Taxa e líquido estimados de um pedido (só pagos com cartão pagam taxa). */
+/**
+ * Taxa e líquido estimados de um pedido (só pagos com cartão pagam taxa). A taxa do cartão é
+ * sobre o valor sem os juros do parcelamento; os juros (pagos pelo convidado) cobrem a tarifa do
+ * parcelado e também saem do líquido, como no Início.
+ */
 export function liquidoDoPedido(
-  p: Pick<AdminOrder, "status" | "method" | "totalCents">,
+  p: Pick<AdminOrder, "status" | "method" | "totalCents"> &
+    Partial<Pick<AdminOrder, "interestCents">>,
   taxaPercent: number,
 ) {
-  const taxaCents =
-    p.status === "paid" && p.method === "card" ? cardFeeCents(p.totalCents, taxaPercent) : 0;
-  return { taxaCents, liquidoCents: p.status === "paid" ? p.totalCents - taxaCents : 0 };
+  const pagoNoCartao = p.status === "paid" && p.method === "card";
+  const jurosCents = pagoNoCartao ? (p.interestCents ?? 0) : 0;
+  const taxaCents = pagoNoCartao ? cardFeeCents(p.totalCents - jurosCents, taxaPercent) : 0;
+  return {
+    taxaCents,
+    jurosCents,
+    liquidoCents: p.status === "paid" ? p.totalCents - taxaCents - jurosCents : 0,
+  };
 }
 
 export interface PassoTempo {
@@ -306,7 +316,7 @@ export function pedidosCsv(lista: readonly AdminOrder[]): string {
       p.buyerEmail,
       p.gift.title,
       String(p.quantity),
-      ROTULO_METODO[p.method],
+      rotuloForma(p),
       reais(p.totalCents),
       ROTULO_STATUS[p.status],
       p.message ?? "",

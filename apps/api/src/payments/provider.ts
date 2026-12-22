@@ -17,7 +17,10 @@ export type ProviderStatus =
 
 /** Foto de uma cobrança no provedor, já no nosso vocabulário. */
 export interface ChargeSnapshot {
-  /** Id da cobrança no provedor (pay_… no Asaas). */
+  /**
+   * Id da cobrança no provedor: pay_… no Asaas ou, no cartão parcelado, o id do
+   * parcelamento (o pedido inteiro, com todas as parcelas).
+   */
   providerOrderId: string;
   /** Nosso publicId, enviado como externalReference. */
   externalReference: string;
@@ -26,7 +29,10 @@ export interface ChargeSnapshot {
   method: PaymentMethod;
   /** Id do pagamento (vai para payments.gateway_id). */
   paymentId: string | null;
+  /** Valor total da cobrança (no parcelado, a soma de todas as parcelas). */
   amountCents: number;
+  /** Parcelas no cartão (ausente ou 1 = à vista). */
+  installments?: number;
   /** Só no Pix pendente. */
   pix: { code: string; qrImageBase64: string | null; ticketUrl: string | null } | null;
   /** Página hospedada do provedor onde a pessoa paga (fatura do Asaas), se houver. */
@@ -60,7 +66,10 @@ export interface CardChargeInput {
 /** Cartão na página hospedada do provedor: os dados do cartão nunca passam por nós. */
 export interface CardCheckoutInput {
   publicId: string;
+  /** Total a cobrar (com juros do parcelamento, se houver), já calculado pela API. */
   amountCents: number;
+  /** Parcelas escolhidas (1 = à vista; 2 a 12 = parcelamento no Asaas). */
+  installments: number;
   description: string;
   /** Cobrança Pix do pedido: o Asaas reaproveita o cliente (e o CPF) dela. */
   baseChargeId: string | null;
@@ -79,7 +88,7 @@ export interface WebhookRequest {
 export interface WebhookNotice {
   /** Id único do evento (idempotência em webhook_events). */
   eventId: string;
-  /** Id da cobrança que mudou. */
+  /** Id da cobrança que mudou (no parcelado, o id do parcelamento inteiro). */
   providerOrderId: string;
   type: string;
 }
@@ -160,15 +169,25 @@ export const HANDLED_PAYMENT_EVENTS = new Set([
 /**
  * Lê o aviso no formato do Asaas: `{ id: "evt_…", event: "PAYMENT_RECEIVED", payment: { id } }`.
  * O `id` do evento é a chave de idempotência (a entrega é "pelo menos uma vez").
+ *
+ * No cartão parcelado o Asaas avisa por parcela (cada uma é um payment), com o id do
+ * parcelamento em `payment.installment`: o aviso aponta para o parcelamento, que é o que
+ * o pedido conhece. Assim qualquer parcela confirma o pedido inteiro, uma vez só.
  */
 export function parsePaymentEvent(req: WebhookRequest): WebhookNotice | null {
   if (typeof req.body !== "object" || req.body === null) return null;
-  const body = req.body as { id?: unknown; event?: unknown; payment?: { id?: unknown } };
+  const body = req.body as {
+    id?: unknown;
+    event?: unknown;
+    payment?: { id?: unknown; installment?: unknown };
+  };
   const eventId = typeof body.id === "string" ? body.id : "";
   const type = typeof body.event === "string" ? body.event : "";
   const paymentId = typeof body.payment?.id === "string" ? body.payment.id : "";
+  const planId =
+    typeof body.payment?.installment === "string" ? body.payment.installment.slice(0, 128) : "";
   if (!eventId || !paymentId || !HANDLED_PAYMENT_EVENTS.has(type)) return null;
-  return { eventId: eventId.slice(0, 128), providerOrderId: paymentId, type };
+  return { eventId: eventId.slice(0, 128), providerOrderId: planId || paymentId, type };
 }
 
 /** Reais como número, como o Asaas espera (5000 → 50). */

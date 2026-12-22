@@ -50,6 +50,157 @@ export function cardFeeCents(amountCents: number, percent: number): number {
   return Math.ceil((amountCents * basisPoints) / 10_000);
 }
 
+/* ------------------------------------------------------------------------ */
+/* Parcelamento no cartão                                                    */
+/* ------------------------------------------------------------------------ */
+
+/** Máximo de parcelas no cartão (limite do Asaas para a maioria das bandeiras). Fixo. */
+export const MAX_INSTALLMENTS = 12;
+/** Valor mínimo de cada parcela no Asaas (R$ 5,00): opções com parcela menor não aparecem. */
+export const MIN_INSTALLMENT_CENTS = 500;
+
+/** Chaves da tabela de juros: "2" a "12" (à vista não tem acréscimo). */
+export const INSTALLMENT_FEE_KEYS = [
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "10",
+  "11",
+  "12",
+] as const;
+export type InstallmentFeeKey = (typeof INSTALLMENT_FEE_KEYS)[number];
+
+/** Acréscimo (%) sobre o valor à vista para cada número de parcelas, de 2x a 12x. */
+export const InstallmentFeeTable = z.record(
+  z.enum(INSTALLMENT_FEE_KEYS),
+  z
+    .number({ error: "Juros do parcelamento: informe um número." })
+    .min(0, { error: "Juros do parcelamento: não pode ser negativo." })
+    .max(50, { error: "Juros do parcelamento: até 50%." }),
+);
+export type InstallmentFeeTable = z.infer<typeof InstallmentFeeTable>;
+
+/**
+ * Tabela padrão, usada enquanto os noivos não salvam a deles no painel.
+ * TODO(conteudo): conferir com as taxas da conta Asaas (parcelado 2x–6x e 7x–12x, mais a
+ * antecipação, se for usada) e ajustar em Configurações → Presentes e pagamento.
+ */
+export const DEFAULT_INSTALLMENT_FEES: InstallmentFeeTable = {
+  "2": 3.5,
+  "3": 5,
+  "4": 6.5,
+  "5": 8,
+  "6": 9.5,
+  "7": 11,
+  "8": 12.5,
+  "9": 14,
+  "10": 15.5,
+  "11": 17,
+  "12": 18.5,
+};
+
+/** Lê a tabela guardada em settings; chave ausente ou inválida usa o valor padrão. */
+export function parseInstallmentFees(value: unknown): InstallmentFeeTable {
+  const table = { ...DEFAULT_INSTALLMENT_FEES };
+  if (typeof value !== "object" || value === null) return table;
+  for (const key of INSTALLMENT_FEE_KEYS) {
+    const n = Number((value as Record<string, unknown>)[key]);
+    if (
+      (value as Record<string, unknown>)[key] !== null &&
+      Number.isFinite(n) &&
+      n >= 0 &&
+      n <= 50
+    ) {
+      table[key] = n;
+    }
+  }
+  return table;
+}
+
+export interface InstallmentOption {
+  /** Número de parcelas (1 = à vista). */
+  count: number;
+  /** Percentual de acréscimo aplicado (0 à vista). */
+  percent: number;
+  /** Juros do parcelamento em centavos (total − base). */
+  surchargeCents: number;
+  /** Total cobrado no cartão (exato: é o `totalValue` enviado ao Asaas). */
+  totalCents: number;
+  /** Valor de cada parcela, arredondado para baixo ("N x de R$ X"). */
+  installmentCents: number;
+  /** Última parcela: leva a diferença do arredondamento, como o Asaas faz. */
+  lastInstallmentCents: number;
+}
+
+/**
+ * Uma opção de parcelamento para um valor base (presente + taxa do cartão, se a pessoa
+ * escolheu cobrir). Ordem das contas:
+ *   1. juros = ⌈base × percentual⌉ (para cima, como a taxa do cartão: os noivos não perdem
+ *      centavos);
+ *   2. total = base + juros;
+ *   3. parcela = ⌊total ÷ N⌋ e a última = total − parcela × (N − 1).
+ * Devolve null se N estiver fora de 1–12 ou se a parcela ficar abaixo de R$ 5,00 (à vista
+ * sempre vale).
+ */
+export function installmentOption(
+  baseCents: number,
+  count: number,
+  fees: Partial<Record<string, number>> | null | undefined,
+): InstallmentOption | null {
+  if (!Number.isInteger(count) || count < 1 || count > MAX_INSTALLMENTS) return null;
+  if (count === 1) {
+    return {
+      count: 1,
+      percent: 0,
+      surchargeCents: 0,
+      totalCents: baseCents,
+      installmentCents: baseCents,
+      lastInstallmentCents: baseCents,
+    };
+  }
+  const raw = Number(
+    fees?.[String(count)] ?? DEFAULT_INSTALLMENT_FEES[String(count) as InstallmentFeeKey],
+  );
+  const percent = Number.isFinite(raw) && raw > 0 ? raw : 0;
+  const surchargeCents = cardFeeCents(baseCents, percent);
+  const totalCents = baseCents + surchargeCents;
+  const installmentCents = Math.floor(totalCents / count);
+  if (installmentCents < MIN_INSTALLMENT_CENTS) return null;
+  return {
+    count,
+    percent,
+    surchargeCents,
+    totalCents,
+    installmentCents,
+    lastInstallmentCents: totalCents - installmentCents * (count - 1),
+  };
+}
+
+/** Todas as opções de 1x a 12x para um valor base, sem as de parcela menor que R$ 5,00. */
+export function cardInstallmentPlan(
+  baseCents: number,
+  fees: Partial<Record<string, number>> | null | undefined,
+): InstallmentOption[] {
+  const options: InstallmentOption[] = [];
+  for (let n = 1; n <= MAX_INSTALLMENTS; n++) {
+    const option = installmentOption(baseCents, n, fees);
+    if (option) options.push(option);
+  }
+  return options;
+}
+
+/** Total do pedido: presente + taxa do cartão (se coberta) + juros do parcelamento. */
+export const orderTotalCents = (o: {
+  amountCents: number;
+  feeCents: number;
+  interestCents: number;
+}) => o.amountCents + o.feeCents + o.interestCents;
+
 export const GiftCategory = z.object({ slug: z.string(), label: z.string() });
 export type GiftCategory = z.infer<typeof GiftCategory>;
 
@@ -73,6 +224,8 @@ export const GiftsResponse = z.object({
   gifts: z.array(Gift),
   categories: z.array(GiftCategory),
   cardFeePercent: z.number().nonnegative(),
+  /** Juros (%) por número de parcelas no cartão, de 2x a 12x. */
+  installmentFees: InstallmentFeeTable.default(DEFAULT_INSTALLMENT_FEES),
   /** O provedor exige o CPF de quem paga (Asaas): o formulário pede o campo. */
   requiresCpf: z.boolean().default(false),
 });
@@ -89,7 +242,7 @@ export const CardPayment = z.object({
   /** Bandeira (ex.: "visa", "master"). */
   paymentMethodId: z.string().min(1).max(40),
   paymentType: z.enum(["credit_card", "debit_card"]).default("credit_card"),
-  installments: z.number().int().min(1).max(12).default(1),
+  installments: z.number().int().min(1).max(MAX_INSTALLMENTS).default(1),
   /** Soma a taxa do cartão ao valor ("Quero cobrir a taxa"). */
   coverFee: z.boolean().default(false),
 });
@@ -161,6 +314,11 @@ export const OrderView = z.object({
   quantity: z.number().int().positive(),
   amountCents: z.number().int().nonnegative(),
   feeCents: z.number().int().nonnegative(),
+  /** Juros do parcelamento pagos por quem deu o presente (0 à vista). */
+  interestCents: z.number().int().nonnegative().default(0),
+  /** Parcelas escolhidas no cartão (1 = à vista; no Pix, sempre 1). */
+  installments: z.number().int().min(1).max(MAX_INSTALLMENTS).default(1),
+  /** Presente + taxa do cartão + juros do parcelamento. */
   totalCents: z.number().int().nonnegative(),
   buyerName: z.string(),
   message: z.string().nullable(),
@@ -172,6 +330,8 @@ export const OrderView = z.object({
     /** Chave pública para tokenizar no navegador (nenhum provedor atual usa: sempre null). */
     publicKey: z.string().nullable(),
     feePercent: z.number().nonnegative(),
+    /** Juros (%) por número de parcelas, de 2x a 12x (1x não tem acréscimo). */
+    installmentFees: InstallmentFeeTable.default(DEFAULT_INSTALLMENT_FEES),
     /**
      * "form": formulário na nossa tela (simulado). "hosted": o cartão é digitado na página
      * segura do provedor (fatura do Asaas) e os dados nunca passam pelo nosso servidor.
@@ -198,6 +358,16 @@ export type PayWithCardResponse = z.infer<typeof PayWithCardResponse>;
 export const CardCheckoutRequest = z.object({
   /** Soma a taxa do cartão ao valor ("Quero cobrir a taxa"). */
   coverFee: z.boolean().default(false),
+  /**
+   * Parcelas escolhidas na nossa tela (1 = à vista). A API recalcula o total pela tabela
+   * de juros: o valor nunca vem do navegador.
+   */
+  installments: z
+    .number()
+    .int()
+    .min(1, { error: "Escolha em quantas vezes quer pagar." })
+    .max(MAX_INSTALLMENTS, { error: `Parcele em até ${MAX_INSTALLMENTS} vezes.` })
+    .default(1),
 });
 export type CardCheckoutRequest = z.input<typeof CardCheckoutRequest>;
 

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { GiftsResponse } from "@casamento/shared";
+import { DEFAULT_INSTALLMENT_FEES, GiftsResponse } from "@casamento/shared";
 import { apiGet } from "./client";
 import { CACHE_TAGS } from "./tags";
 
@@ -21,5 +21,12 @@ export async function getGifts(): Promise<GiftList> {
   console.warn(
     `[presentes] /api/gifts indisponível (${result.status} ${result.error.code}). ${result.error.message}`,
   );
-  return { gifts: [], categories: [], cardFeePercent: 0, requiresCpf: false, available: false };
+  return {
+    gifts: [],
+    categories: [],
+    cardFeePercent: 0,
+    installmentFees: DEFAULT_INSTALLMENT_FEES,
+    requiresCpf: false,
+    available: false,
+  };
 }

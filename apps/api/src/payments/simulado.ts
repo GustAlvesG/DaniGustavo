@@ -19,6 +19,8 @@ import {
  *
  * Cartões de teste (o navegador manda só os 4 últimos dígitos no "token"):
  *   final 0002 → recusado; qualquer outro → aprovado.
+ * Parcelado (2x ou mais) imita o Asaas: a cobrança é o parcelamento (SIM-PLAN-…), com o
+ * total já calculado pela API, e o webhook leva o id dele em `payment.installment`.
  */
 
 export const SIMULATED_CARDS = {
@@ -96,7 +98,8 @@ export function createSimulatedProvider(opts: { webhookSecret: string }): Simula
         );
       }
       const rejected = match[1] === "0002";
-      const id = `SIM-CARD-${ulid()}`;
+      const plan = input.installments >= 2;
+      const id = `${plan ? "SIM-PLAN" : "SIM-CARD"}-${ulid()}`;
       const charge: ChargeSnapshot = {
         providerOrderId: id,
         externalReference: input.publicId,
@@ -105,6 +108,7 @@ export function createSimulatedProvider(opts: { webhookSecret: string }): Simula
         method: "card",
         paymentId: `SIM-PAY-${ulid()}`,
         amountCents: input.amountCents,
+        installments: input.installments,
         pix: null,
         raw: { simulado: true, installments: input.installments, last4: match[1] },
       };
@@ -160,9 +164,11 @@ export function createSimulatedProvider(opts: { webhookSecret: string }): Simula
           dateCreated: new Date().toISOString(),
           payment: {
             object: "payment",
-            id,
+            // Parcelado: o aviso é de uma parcela, com o id do parcelamento ao lado.
+            id: (charge.installments ?? 1) > 1 ? (charge.paymentId ?? id) : id,
             status: "RECEIVED",
             externalReference: charge.externalReference,
+            ...((charge.installments ?? 1) > 1 ? { installment: id, installmentNumber: null } : {}),
           },
         },
       };

@@ -3,7 +3,12 @@
  * cada uma pertence, o resumo de cada cartão, a busca, o "Atualizado há X por Fulano", a
  * limpeza dos valores antes de salvar e o arquivo de backup. Testada em secoes.test.ts.
  */
-import type { SettingMeta, SettingsKey } from "@casamento/shared";
+import {
+  DEFAULT_INSTALLMENT_FEES,
+  parseInstallmentFees,
+  type SettingMeta,
+  type SettingsKey,
+} from "@casamento/shared";
 import { diasCorridos } from "../../lib/datas.ts";
 import { casaBusca, normalizar } from "../../lib/texto.ts";
 
@@ -94,9 +99,9 @@ export const SECOES: readonly Secao[] = [
     id: "pagamento",
     grupo: "presentes",
     titulo: "Pagamento",
-    desc: "Quanto o cartão custa nos presentes.",
-    keys: ["payments.card_fee_percent"],
-    tamanho: "p",
+    desc: "Quanto o cartão custa nos presentes e os juros do parcelamento.",
+    keys: ["payments.card_fee_percent", "payments.installment_fees"],
+    tamanho: "m",
   },
   {
     id: "traje",
@@ -223,6 +228,9 @@ export function valorPadrao(k: SettingsKey): unknown {
       return "America/Sao_Paulo";
     case "payments.card_fee_percent":
       return 0;
+    case "payments.installment_fees":
+      // Sem a tabela salva ainda: começa pela padrão (o site já usa a mesma).
+      return { ...DEFAULT_INSTALLMENT_FEES };
     case "couple.names":
     case "couple.monogram":
     case "wedding.datetime":
@@ -361,8 +369,11 @@ export function resumo(id: string, v: Valores, agora: Date = new Date()): string
       const c = lista(v["gifts.categories"]);
       return c.map((x) => texto(x.label)).join(" · ") || "Nenhuma categoria.";
     }
-    case "pagamento":
-      return `Taxa do cartão ${texto(v["payments.card_fee_percent"] ?? 0).replace(".", ",")}%`;
+    case "pagamento": {
+      const juros = Object.values(parseInstallmentFees(v["payments.installment_fees"]));
+      const pct = (n: unknown) => texto(n).replace(".", ",");
+      return `Taxa do cartão ${pct(v["payments.card_fee_percent"] ?? 0)}% · até 12x com juros de ${pct(Math.min(...juros))}% a ${pct(Math.max(...juros))}%`;
+    }
     case "traje": {
       const d = obj(v.dresscode);
       const cores = lista(d.palette);
@@ -570,6 +581,7 @@ const NOME_DA_CHAVE: Partial<Record<SettingsKey, string>> = {
   "reception.venue": "Recepção",
   "rsvp.deadline": "Prazo do RSVP",
   "payments.card_fee_percent": "Taxa do cartão",
+  "payments.installment_fees": "Juros do parcelamento",
   "gifts.categories": "Categorias",
   "couple.contact": "Contato",
   "schedule.items": "Programação",

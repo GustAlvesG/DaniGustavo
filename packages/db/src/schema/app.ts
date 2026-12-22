@@ -128,10 +128,17 @@ export const giftOrders = mysqlTable(
     /** Taxa do cartão somada ao valor quando o convidado escolhe cobri-la. */
     feeCents: int("fee_cents").notNull().default(0),
     feeCovered: boolean("fee_covered").notNull().default(false),
+    /** Parcelas no cartão (1 = à vista; volta a 1 se o pedido for pago no Pix). */
+    installments: int("installments").notNull().default(1),
+    /** Juros do parcelamento pagos pelo convidado; total = valor + taxa + juros. */
+    interestCents: int("interest_cents").notNull().default(0),
     /** Forma de pagamento atual: começa em Pix e vira "card" se o cartão for aprovado. */
     method: mysqlEnum("method", PAYMENT_METHODS).notNull().default("pix"),
     provider: mysqlEnum("provider", PAYMENT_PROVIDERS).notNull().default("simulado"),
-    /** Id da cobrança no provedor (pay_… no Asaas): a do Pix, ou a do cartão aprovado. */
+    /**
+     * Id da cobrança no provedor: a do Pix (pay_… no Asaas) ou a do cartão aprovado (pay_…, ou
+     * o id do parcelamento no Asaas quando a pessoa parcelou).
+     */
     providerOrderId: varchar("provider_order_id", { length: 128 }).unique(),
     /** Status detalhado do provedor (ex.: waiting_transfer, accredited, expired). */
     statusDetail: varchar("status_detail", { length: 64 }),

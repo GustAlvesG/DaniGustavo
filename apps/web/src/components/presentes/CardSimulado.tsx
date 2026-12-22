@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Button, Select, TextField } from "@/components/ui";
+import { Button, TextField } from "@/components/ui";
 import { formatBRL } from "@/lib/format";
 
 /** O que o formulário de cartão entrega: token e escolhas, nunca o número. */
@@ -34,14 +34,17 @@ const formatNumber = (v: string) =>
 /**
  * Cartão do modo simulado. Imita a tokenização: o "token" leva só os 4
  * últimos dígitos (o provedor simulado aprova ou recusa por eles) e o número
- * em si nunca sai do navegador.
+ * em si nunca sai do navegador. As parcelas vêm do painel de cartão (a mesma
+ * escolha e a mesma conta do Asaas).
  */
 export function CardSimulado({
   totalCents,
+  installments,
   disabled,
   onSubmit,
 }: {
   totalCents: number;
+  installments: number;
   disabled?: boolean;
   onSubmit: (card: CardSubmit) => Promise<void>;
 }) {
@@ -49,7 +52,6 @@ export function CardSimulado({
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState("");
   const [cvv, setCvv] = useState("");
-  const [installments, setInstallments] = useState(1);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -120,22 +122,10 @@ export function CardSimulado({
           disabled={disabled}
         />
       </div>
-      <Select
-        label="Parcelas"
-        value={installments}
-        onChange={(e) => setInstallments(Number(e.target.value))}
-        disabled={disabled}
-      >
-        {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
-          <option key={n} value={n}>
-            {n === 1
-              ? `1x de ${formatBRL(totalCents)}`
-              : `${n}x de ${formatBRL(Math.ceil(totalCents / n))}`}
-          </option>
-        ))}
-      </Select>
       <Button type="submit" size="lg" block loading={busy} disabled={disabled}>
-        Pagar {formatBRL(totalCents)}
+        {installments > 1
+          ? `Pagar ${formatBRL(totalCents)} em ${installments}x`
+          : `Pagar ${formatBRL(totalCents)}`}
       </Button>
     </form>
   );

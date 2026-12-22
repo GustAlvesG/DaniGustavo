@@ -134,16 +134,21 @@ export function orderRoutes(deps: OrderDeps & { limiter: RateLimiter }) {
     return c.json({ outcome: result.outcome, message: result.message, order: result.order });
   });
 
-  /** Cartão na página do provedor (Asaas): devolve o link da fatura. */
+  /** Cartão na página do provedor (Asaas): devolve o link da fatura (à vista ou parcelada). */
   app.post("/:publicId/card-checkout", async (c) => {
     const blocked = limited(c, limiter, "card");
     if (blocked) return blocked;
     c.header("Cache-Control", "no-store");
     const parsed = CardCheckoutRequest.safeParse((await readJson(c)) ?? {});
     if (!parsed.success) {
-      return apiError(c, 422, ERROR_CODES.invalidRequest, "Corpo da requisição inválido.");
+      return apiError(
+        c,
+        422,
+        ERROR_CODES.invalidRequest,
+        parsed.error.issues[0]?.message ?? "Corpo da requisição inválido.",
+      );
     }
-    const result = await startCardCheckout(deps, c.req.param("publicId"), parsed.data.coverFee);
+    const result = await startCardCheckout(deps, c.req.param("publicId"), parsed.data);
     if (!result.ok) return failure(c, result);
     return c.json({ url: result.url });
   });

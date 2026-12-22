@@ -22,22 +22,34 @@ export function OrderSummary({ order, className }: { order: OrderView; className
             <dd>{order.quantity}</dd>
           </div>
         ) : null}
+        {order.feeCents > 0 || order.interestCents > 0 ? (
+          <div>
+            <dt>Presente</dt>
+            <dd>{formatBRL(order.amountCents)}</dd>
+          </div>
+        ) : null}
         {order.feeCents > 0 ? (
-          <>
-            <div>
-              <dt>Presente</dt>
-              <dd>{formatBRL(order.amountCents)}</dd>
-            </div>
-            <div>
-              <dt>Taxa do cartão</dt>
-              <dd>{formatBRL(order.feeCents)}</dd>
-            </div>
-          </>
+          <div>
+            <dt>Taxa do cartão</dt>
+            <dd>{formatBRL(order.feeCents)}</dd>
+          </div>
+        ) : null}
+        {order.interestCents > 0 ? (
+          <div>
+            <dt>Juros do parcelamento</dt>
+            <dd>{formatBRL(order.interestCents)}</dd>
+          </div>
         ) : null}
         <div className={styles.resumoTotal}>
           <dt>Total</dt>
           <dd data-testid="summary-total">{formatBRL(order.totalCents)}</dd>
         </div>
+        {order.method === "card" && order.installments > 1 ? (
+          <div>
+            <dt>Parcelas</dt>
+            <dd>{order.installments}x no cartão</dd>
+          </div>
+        ) : null}
       </dl>
       {order.message ? (
         <blockquote className="mt-6 border-l-2 border-serenity pl-4 text-suave italic">

@@ -22,6 +22,8 @@ const base: AdminOrder = {
   quantity: 2,
   amountCents: 90000,
   feeCents: 0,
+  interestCents: 0,
+  installments: 1,
   totalCents: 90000,
   buyerName: "Marina Toledo",
   buyerEmail: "marina@exemplo.com",

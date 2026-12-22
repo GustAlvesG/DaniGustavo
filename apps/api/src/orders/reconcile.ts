@@ -1,5 +1,5 @@
 import { and, eq, giftOrders, gt, messages, or, sql } from "@casamento/db";
-import type { ReconcileResult } from "@casamento/shared";
+import { orderTotalCents, type ReconcileResult } from "@casamento/shared";
 import { PaymentProviderError, type ChargeSnapshot } from "../payments/index.ts";
 import { applyCharge, type OrderDeps, type OrderRow } from "./service.ts";
 
@@ -115,7 +115,7 @@ function simulatedRefund(order: OrderRow): ChargeSnapshot {
     statusDetail: "refunded",
     method: order.method,
     paymentId: null,
-    amountCents: order.amountCents + order.feeCents,
+    amountCents: orderTotalCents(order),
     pix: null,
     raw: { simulado: true },
   };

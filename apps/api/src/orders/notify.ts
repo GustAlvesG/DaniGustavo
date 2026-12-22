@@ -1,4 +1,5 @@
 import type { giftOrders, gifts } from "@casamento/db";
+import { orderTotalCents } from "@casamento/shared";
 import type { Env } from "../env.ts";
 import type { Mailer, MailMessage } from "../mailer.ts";
 
@@ -46,12 +47,21 @@ function describeGift(order: OrderRow, gift: GiftRow): string {
 
 /** Aviso aos noivos: quem deu, o quê, quanto e o recado. */
 export function buildCoupleEmail(to: string, order: OrderRow, gift: GiftRow): MailMessage {
-  const total = formatBRL(order.amountCents + order.feeCents);
+  const total = formatBRL(orderTotalCents(order));
   const what = describeGift(order, gift);
-  const method = order.method === "pix" ? "Pix" : "cartão";
+  const method =
+    order.method === "pix"
+      ? "Pix"
+      : order.installments > 1
+        ? `cartão em ${order.installments}x`
+        : "cartão";
+  const extras = [
+    order.feeCovered ? "cobriu a taxa do cartão" : "",
+    order.interestCents > 0 ? `juros do parcelamento de ${formatBRL(order.interestCents)}` : "",
+  ].filter(Boolean);
   const lines = [
     `${order.buyerName} deu um presente: ${what}.`,
-    `Valor: ${total} no ${method}${order.feeCovered ? " (cobriu a taxa do cartão)" : ""}.`,
+    `Valor: ${total} no ${method}${extras.length ? ` (${extras.join("; ")})` : ""}.`,
     `E-mail: ${order.buyerEmail}`,
   ];
   if (order.message) lines.push("", "Recado:", order.message);
@@ -73,7 +83,7 @@ export function buildThanksEmail(order: OrderRow, gift: GiftRow, siteUrl: string
   const link = `${siteUrl.replace(/\/$/, "")}/presentes/obrigado/${order.publicId}`;
   const lines = [
     `Oi, ${first}.`,
-    `Recebemos o seu presente (${describeGift(order, gift)}, ${formatBRL(order.amountCents + order.feeCents)}). Obrigado pelo carinho.`,
+    `Recebemos o seu presente (${describeGift(order, gift)}, ${formatBRL(orderTotalCents(order))}). Obrigado pelo carinho.`,
     "",
     `O comprovante fica neste link: ${link}`,
     "",
@@ -102,7 +112,7 @@ export async function notifyPaid(
     mailer.send(buildThanksEmail(order, gift, env.SITE_URL)),
     ...couple.map((to) => mailer.send(buildCoupleEmail(to, order, gift))),
     notifier.telegram(
-      `Presente recebido: ${describeGift(order, gift)}, ${formatBRL(order.amountCents + order.feeCents)}, de ${order.buyerName}.` +
+      `Presente recebido: ${describeGift(order, gift)}, ${formatBRL(orderTotalCents(order))}, de ${order.buyerName}.` +
         (order.message ? `\nRecado: ${order.message}` : ""),
     ),
   ];

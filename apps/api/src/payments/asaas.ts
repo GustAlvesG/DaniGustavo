@@ -20,7 +20,11 @@ import {
  *   base64 + copia e cola). O QR do Asaas vale muito além dos nossos 30 minutos, então a API
  *   apaga a cobrança quando o pedido expira.
  * - Cartão: cobrança `billingType: CREDIT_CARD` e a pessoa paga na fatura hospedada do Asaas
- *   (`invoiceUrl`). O número do cartão nunca passa pelo nosso servidor.
+ *   (`invoiceUrl`). O número do cartão nunca passa pelo nosso servidor. Parcelado (2x a 12x):
+ *   a mesma chamada com `installmentCount` + `totalValue` (sem `value`); o Asaas cria um
+ *   parcelamento (id UUID) com uma cobrança por parcela. Para nós a cobrança do pedido é o
+ *   parcelamento inteiro: status, cancelamento (`DELETE /installments/{id}`) e estorno
+ *   (`POST /installments/{id}/refund`) vão nele, nunca numa parcela solta.
  * - Webhook: o Asaas manda o token cadastrado no header `asaas-access-token`; o status vem
  *   sempre de um GET na cobrança, nunca do corpo do aviso.
  *
@@ -63,7 +67,28 @@ export interface AsaasPayment {
   externalReference?: string | null;
   invoiceUrl?: string | null;
   deleted?: boolean;
+  /** Id do parcelamento, quando a cobrança é uma parcela. */
+  installment?: string | null;
+  /** Número da parcela (o webhook pode mandar null). */
+  installmentNumber?: number | null;
 }
+
+/** Parcelamento (installment) do Asaas: `value` é o total; cada parcela é um payment. */
+export interface AsaasInstallment {
+  object?: string;
+  id: string;
+  value?: number;
+  paymentValue?: number;
+  installmentCount?: number;
+  billingType?: string;
+  customer?: string;
+  externalReference?: string | null;
+  deleted?: boolean;
+  refunds?: unknown[] | null;
+}
+
+/** Ids de cobrança do Asaas começam com pay_; os de parcelamento são UUID. */
+export const isAsaasPlanId = (id: string) => !id.startsWith("pay_");
 
 interface AsaasList<T> {
   object?: "list";
@@ -96,6 +121,76 @@ export function mapAsaasStatus(payment: Pick<AsaasPayment, "status" | "deleted">
     default:
       return "pending"; // PENDING, AWAITING_RISK_ANALYSIS, DUNNING_REQUESTED
   }
+}
+
+/**
+ * Status do parcelamento inteiro a partir das parcelas (o Asaas não tem status agregado).
+ * Todas estornadas → devolvido; alguma confirmada → pago (as outras vão sendo recebidas mês
+ * a mês e não mudam nada); senão vale a primeira parcela (pendente, vencida…).
+ */
+export function mapAsaasPlanStatus(
+  plan: Pick<AsaasInstallment, "deleted">,
+  payments: Pick<AsaasPayment, "status" | "deleted" | "installmentNumber">[],
+): ProviderStatus {
+  const live = payments.filter((p) => !p.deleted);
+  if (plan.deleted || live.length === 0) return "cancelled";
+  const statuses = live.map(mapAsaasStatus);
+  if (statuses.every((st) => st === "refunded")) return "refunded";
+  if (statuses.includes("approved")) return "approved";
+  if (statuses.includes("refunded")) return "refunded";
+  return mapAsaasStatus(firstInstallment(live)!);
+}
+
+function firstInstallment<T extends Pick<AsaasPayment, "installmentNumber">>(list: T[]) {
+  return [...list].sort((a, b) => (a.installmentNumber ?? 99) - (b.installmentNumber ?? 99))[0];
+}
+
+/** Foto do parcelamento: id do parcelamento, total, status agregado e link da 1ª parcela. */
+export function snapshotFromPlan(
+  plan: AsaasInstallment,
+  payments: AsaasPayment[],
+  externalReference = "",
+): ChargeSnapshot {
+  const status = mapAsaasPlanStatus(plan, payments);
+  const live = payments.filter((p) => !p.deleted);
+  const first = firstInstallment(live.length ? live : payments);
+  const representative =
+    status === "approved"
+      ? live.find((p) => mapAsaasStatus(p) === "approved")
+      : status === "refunded"
+        ? live.find((p) => mapAsaasStatus(p) === "refunded")
+        : first;
+  const total =
+    plan.value !== undefined
+      ? fromAmount(plan.value)
+      : live.reduce((sum, p) => sum + fromAmount(p.value), 0);
+  return {
+    providerOrderId: plan.id,
+    externalReference:
+      plan.externalReference ??
+      payments.find((p) => p.externalReference)?.externalReference ??
+      externalReference,
+    status,
+    statusDetail: (plan.deleted || !representative ? "DELETED" : representative.status)
+      .toLowerCase()
+      .slice(0, 64),
+    method: "card",
+    paymentId: plan.id,
+    amountCents: total,
+    installments: plan.installmentCount ?? payments.length,
+    pix: null,
+    checkoutUrl: first?.invoiceUrl ?? null,
+    raw: {
+      installment: plan,
+      payments: payments.map((p) => ({
+        id: p.id,
+        status: p.status,
+        value: p.value,
+        installmentNumber: p.installmentNumber ?? null,
+        deleted: p.deleted ?? false,
+      })),
+    },
+  };
 }
 
 export function snapshotFromPayment(
@@ -208,6 +303,47 @@ export function createAsaasProvider(opts: AsaasOptions): PaymentProvider {
     await call("DELETE", `/payments/${encodeURIComponent(id)}`);
   }
 
+  /** Cancela um parcelamento sem pagamento (o Asaas apaga todas as parcelas). */
+  async function deletePlan(id: string) {
+    await call("DELETE", `/installments/${encodeURIComponent(id)}`);
+  }
+
+  async function getPlan(id: string, externalReference?: string) {
+    const path = `/installments/${encodeURIComponent(id)}`;
+    const [plan, list] = await Promise.all([
+      call<AsaasInstallment>("GET", path),
+      call<AsaasList<AsaasPayment>>("GET", `${path}/payments?limit=100`),
+    ]);
+    return snapshotFromPlan(plan, list.data, externalReference);
+  }
+
+  /** Cobranças do pedido, com as parcelas agrupadas no parcelamento. */
+  async function chargesFrom(
+    list: AsaasPayment[],
+    externalReference: string,
+  ): Promise<ChargeSnapshot[]> {
+    const out: ChargeSnapshot[] = [];
+    const plans = new Set<string>();
+    for (const p of list) {
+      if (!p.installment) {
+        out.push(snapshotFromPayment(p));
+        continue;
+      }
+      if (plans.has(p.installment)) continue;
+      plans.add(p.installment);
+      try {
+        out.push(await getPlan(p.installment, externalReference));
+      } catch (err) {
+        // Parcelamento que o Asaas não acha mais (apagado): não há o que pagar nele.
+        if (!(err instanceof PaymentProviderError && err.status === 404)) throw err;
+      }
+    }
+    return out;
+  }
+
+  const chargesOf = async (externalReference: string) =>
+    chargesFrom(await listPayments(externalReference), externalReference);
+
   return {
     name: "asaas",
     publicKey: null,
@@ -252,20 +388,27 @@ export function createAsaasProvider(opts: AsaasOptions): PaymentProvider {
     },
 
     async createCardCheckout(input: CardCheckoutInput) {
-      const value = toAmount(input.amountCents);
-      // Reaproveita a fatura de cartão aberta com o mesmo valor (clique duplo, voltar da
-      // fatura); apaga as de outro valor (a pessoa mudou "cobrir a taxa").
-      let customer: string | undefined;
-      for (const p of await listPayments(input.publicId)) {
-        customer ??= p.customer;
-        if (p.billingType !== "CREDIT_CARD" || p.deleted || mapAsaasStatus(p) !== "pending") {
+      const count = Math.max(1, Math.trunc(input.installments || 1));
+      // Reaproveita a fatura de cartão aberta com o mesmo total e as mesmas parcelas (clique
+      // duplo, voltar da fatura); apaga as outras (a pessoa mudou "cobrir a taxa" ou as
+      // parcelas). Parcelado se apaga pelo parcelamento, nunca parcela por parcela.
+      const list = await listPayments(input.publicId);
+      let customer = list.find((p) => p.customer)?.customer;
+      let reuse: ChargeSnapshot | null = null;
+      for (const charge of await chargesFrom(list, input.publicId)) {
+        if (charge.method !== "card" || charge.status !== "pending") continue;
+        const same =
+          (charge.installments ?? 1) === count &&
+          charge.amountCents === input.amountCents &&
+          !!charge.checkoutUrl;
+        if (same && !reuse) {
+          reuse = charge;
           continue;
         }
-        if (p.value === value && p.invoiceUrl) {
-          return { ...snapshotFromPayment(p), checkoutUrl: p.invoiceUrl };
-        }
-        await deletePayment(p.id).catch(() => undefined);
+        const id = charge.providerOrderId;
+        await (isAsaasPlanId(id) ? deletePlan(id) : deletePayment(id)).catch(() => undefined);
       }
+      if (reuse) return { ...reuse, checkoutUrl: reuse.checkoutUrl! };
       if (!customer && input.baseChargeId) {
         customer = (await getPayment(input.baseChargeId)).customer;
       }
@@ -275,7 +418,11 @@ export function createAsaasProvider(opts: AsaasOptions): PaymentProvider {
       const body: Record<string, unknown> = {
         customer,
         billingType: "CREDIT_CARD",
-        value,
+        // Parcelado: só installmentCount + totalValue (mandar value junto é erro no Asaas);
+        // a diferença do arredondamento fica na última parcela.
+        ...(count >= 2
+          ? { installmentCount: count, totalValue: toAmount(input.amountCents) }
+          : { value: toAmount(input.amountCents) }),
         dueDate: dueDate(now()),
         description: input.description.slice(0, 500),
         externalReference: input.publicId,
@@ -299,18 +446,42 @@ export function createAsaasProvider(opts: AsaasOptions): PaymentProvider {
       if (!payment.invoiceUrl) {
         throw new PaymentProviderError("O Asaas não devolveu o link da fatura.", 502);
       }
+      if (count >= 2 && payment.installment) {
+        // A resposta é a 1ª parcela; o pedido passa a apontar para o parcelamento.
+        return {
+          ...snapshotFromPayment(payment),
+          providerOrderId: payment.installment,
+          paymentId: payment.installment,
+          amountCents: input.amountCents,
+          installments: count,
+          checkoutUrl: payment.invoiceUrl,
+        };
+      }
       return { ...snapshotFromPayment(payment), checkoutUrl: payment.invoiceUrl };
     },
 
-    async listCharges(externalReference) {
-      return (await listPayments(externalReference)).map((p) => snapshotFromPayment(p));
-    },
+    listCharges: chargesOf,
 
     async getCharge(id) {
-      return snapshotFromPayment(await getPayment(id));
+      if (isAsaasPlanId(id)) return getPlan(id);
+      const payment = await getPayment(id);
+      // Parcela avulsa (ex.: um aviso antigo): responde pelo parcelamento inteiro.
+      if (payment.installment) {
+        return getPlan(payment.installment, payment.externalReference ?? undefined);
+      }
+      return snapshotFromPayment(payment);
     },
 
     async refund(id) {
+      if (isAsaasPlanId(id)) {
+        // Sem corpo = estorno integral de todas as parcelas. O Asaas aceitou (2xx): conta
+        // como devolvido mesmo que alguma parcela ainda apareça "em estorno".
+        await call("POST", `/installments/${encodeURIComponent(id)}/refund`);
+        const snap = await getPlan(id);
+        return snap.status === "refunded"
+          ? snap
+          : { ...snap, status: "refunded", statusDetail: "refund_requested" };
+      }
       // Corpo vazio = estorno integral.
       return snapshotFromPayment(
         await call<AsaasPayment>("POST", `/payments/${encodeURIComponent(id)}/refund`, {}),
@@ -318,7 +489,7 @@ export function createAsaasProvider(opts: AsaasOptions): PaymentProvider {
     },
 
     async cancel(id) {
-      await deletePayment(id);
+      await (isAsaasPlanId(id) ? deletePlan(id) : deletePayment(id));
     },
 
     verifyWebhook(req: WebhookRequest) {

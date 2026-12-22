@@ -8,11 +8,17 @@ import {
   webhookEvents,
   type Database,
 } from "@casamento/db";
-import { ApiError, GiftsResponse, OrderView, PayWithCardResponse } from "@casamento/shared";
+import {
+  ApiError,
+  GiftsResponse,
+  installmentOption,
+  OrderView,
+  PayWithCardResponse,
+} from "@casamento/shared";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { MailMessage, Mailer } from "../src/mailer.ts";
 import type { Notifier } from "../src/orders/notify.ts";
-import { expirePendingOrders } from "../src/orders/service.ts";
+import { expirePendingOrders, installmentFees } from "../src/orders/service.ts";
 import { createSimulatedProvider } from "../src/payments/index.ts";
 import { TEST_WEB_KEY, testApp } from "./helpers.ts";
 
@@ -132,7 +138,9 @@ describe("GET /api/gifts", () => {
   it("lista os presentes ativos com cotas restantes, categorias e taxa do cartão", async () => {
     const res = await app.request("/api/gifts");
     expect(res.status).toBe(200);
-    const body = GiftsResponse.parse(await res.json());
+    const json = (await res.json()) as { installmentFees?: unknown };
+    expect(json.installmentFees).toEqual(await installmentFees(db));
+    const body = GiftsResponse.parse(json);
     expect(body.gifts.find((g) => g.slug === "jantar-em-lisboa")).toMatchObject({
       quotaTotal: 4,
       priceCents: 45000,
@@ -140,6 +148,7 @@ describe("GET /api/gifts", () => {
     expect(body.gifts.find((g) => g.slug === "contribuicao-livre")?.openAmount).toBe(true);
     expect(body.categories.map((c) => c.slug)).toContain("lua-de-mel");
     expect(body.cardFeePercent).toBeGreaterThan(0);
+    expect(Object.keys(body.installmentFees)).toHaveLength(11);
   });
 });
 
@@ -311,9 +320,10 @@ describe("cartão (simulado)", () => {
     coverFee,
   });
 
-  it("aprovado: paga o pedido com a taxa coberta", async () => {
+  it("aprovado em 3x: taxa coberta e juros do parcelamento por cima", async () => {
     const gift = await makeGift(db, { quotaTotal: 1, priceCents: 10000 });
     const created = OrderView.parse(await (await order({ ...buyer, giftSlug: gift.slug })).json());
+    expect(created.card.installmentFees).toEqual(await installmentFees(db));
     const res = await app.request(`/api/orders/${created.publicId}/card`, {
       method: "POST",
       headers: write(),
@@ -322,8 +332,55 @@ describe("cartão (simulado)", () => {
     expect(res.status).toBe(200);
     const body = PayWithCardResponse.parse(await res.json());
     expect(body.outcome).toBe("approved");
-    expect(body.order).toMatchObject({ status: "paid", method: "card", feeCents: 498 });
-    expect(body.order.totalCents).toBe(10498);
+    // Mesma conta do navegador: base 10498 (presente + taxa) e os juros de 3x da tabela.
+    const plan = installmentOption(10498, 3, await installmentFees(db))!;
+    expect(body.order).toMatchObject({
+      status: "paid",
+      method: "card",
+      feeCents: 498,
+      installments: 3,
+      interestCents: plan.surchargeCents,
+      totalCents: plan.totalCents,
+    });
+    const [row] = await db
+      .select()
+      .from(giftOrders)
+      .where(eq(giftOrders.publicId, created.publicId));
+    expect(row!.providerOrderId).toMatch(/^SIM-PLAN-/);
+    const pays = await db.select().from(payments).where(eq(payments.orderId, row!.id));
+    expect(pays).toHaveLength(1);
+    expect(pays[0]!.grossCents).toBe(plan.totalCents);
+  });
+
+  it("à vista não tem juros", async () => {
+    const gift = await makeGift(db, { quotaTotal: 1, priceCents: 10000 });
+    const created = OrderView.parse(await (await order({ ...buyer, giftSlug: gift.slug })).json());
+    const res = await app.request(`/api/orders/${created.publicId}/card`, {
+      method: "POST",
+      headers: write(),
+      body: JSON.stringify({ ...card("1111"), installments: 1 }),
+    });
+    const body = PayWithCardResponse.parse(await res.json());
+    expect(body.order).toMatchObject({
+      status: "paid",
+      installments: 1,
+      interestCents: 0,
+      feeCents: 0,
+      totalCents: 10000,
+    });
+  });
+
+  it("parcela abaixo de R$ 5,00 é recusada sem cobrar", async () => {
+    const gift = await makeGift(db, { quotaTotal: 1, priceCents: 2000 });
+    const created = OrderView.parse(await (await order({ ...buyer, giftSlug: gift.slug })).json());
+    const res = await app.request(`/api/orders/${created.publicId}/card`, {
+      method: "POST",
+      headers: write(),
+      body: JSON.stringify({ ...card("1111"), installments: 12 }),
+    });
+    expect(res.status).toBe(422);
+    expect(ApiError.parse(await res.json()).error.message).toContain("Escolha menos parcelas");
+    expect((await getOrder(created.publicId)).status).toBe("pending");
   });
 
   it("recusado: o pedido continua pendente e a mensagem diz o que fazer", async () => {

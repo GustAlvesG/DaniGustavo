@@ -8,9 +8,13 @@ export {
   ASAAS_URLS,
   asaasEnvFromKey,
   createAsaasProvider,
+  isAsaasPlanId,
+  mapAsaasPlanStatus,
   mapAsaasStatus,
   snapshotFromPayment,
+  snapshotFromPlan,
   type AsaasEnvironment,
+  type AsaasInstallment,
   type AsaasPayment,
 } from "./asaas.ts";
 export { createSimulatedProvider, SIMULATED_CARDS, type SimulatedProvider } from "./simulado.ts";

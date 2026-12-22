@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { cardFeeCents, type OrderStatus, type OrderView } from "@casamento/shared";
+import {
+  cardFeeCents,
+  cardInstallmentPlan,
+  type InstallmentOption,
+  type OrderStatus,
+  type OrderView,
+} from "@casamento/shared";
 import {
   payWithCardAction,
   simulateApprovalAction,
@@ -10,7 +16,7 @@ import {
   type CardActionResult,
 } from "@/app/(site)/presentes/actions";
 import { MonogramDG } from "@/components/brand";
-import { Button, ButtonLink, Checkbox, TextField } from "@/components/ui";
+import { Button, ButtonLink, Checkbox, Select, TextField } from "@/components/ui";
 import { cx } from "@/lib/cx";
 import { formatBRL } from "@/lib/format";
 import { timeLeft } from "@/lib/presentes";
@@ -19,8 +25,9 @@ import { SimulatedQr } from "./SimulatedQr";
 import styles from "./pagamento.module.css";
 
 /*
- * Painel de pagamento: Pix primeiro e já selecionado; cartão na outra aba (no
- * Asaas, o cartão é digitado na fatura segura do Asaas, fora do site).
+ * Painel de pagamento: Pix primeiro e já selecionado; cartão na outra aba, com as
+ * parcelas escolhidas aqui (no Asaas, o cartão é digitado na fatura segura do Asaas,
+ * fora do site).
  * Enquanto o Pix está aberto, o navegador pergunta o status ao Route Handler
  * /api/pedidos/{id} a cada 3 s (pausa com a aba escondida). Pago, o carimbo é
  * batido sobre o QR e a pessoa segue para o agradecimento.
@@ -311,13 +318,23 @@ function CardPanel({
   onApproved: () => void;
 }) {
   const [coverFee, setCoverFee] = useState(false);
+  const [installments, setInstallments] = useState(1);
   const [result, setResult] = useState<CardActionResult | null>(null);
   const fee = cardFeeCents(order.amountCents, order.card.feePercent);
-  const total = order.amountCents + (coverFee ? fee : 0);
+  // Mesma conta da API (que recalcula tudo): base = presente + taxa, juros por cima.
+  const options = cardInstallmentPlan(
+    order.amountCents + (coverFee ? fee : 0),
+    order.card.installmentFees,
+  );
+  const option = options.find((o) => o.count === installments) ?? options[0]!;
 
   async function submit(card: CardSubmit) {
     setResult(null);
-    const r = await payWithCardAction(order.publicId, { ...card, coverFee });
+    const r = await payWithCardAction(order.publicId, {
+      ...card,
+      installments: option.count,
+      coverFee,
+    });
     setResult(r);
     if (r.ok && r.outcome === "approved") onApproved();
   }
@@ -336,10 +353,36 @@ function CardPanel({
           disabled={paid}
         />
       ) : null}
+      {options.length > 1 ? (
+        <Select
+          label="Parcelas"
+          hint="À vista não tem acréscimo. Parcelado, os juros do parcelamento ficam por conta de quem paga."
+          value={option.count}
+          onChange={(e) => setInstallments(Number(e.target.value))}
+          disabled={paid}
+          data-testid="card-installments"
+        >
+          {options.map((o) => (
+            <option key={o.count} value={o.count}>
+              {installmentLabel(o)}
+            </option>
+          ))}
+        </Select>
+      ) : null}
       <p className="flex items-baseline justify-between border-y border-line-soft py-3">
-        <span>Total no cartão</span>
+        <span>
+          Total no cartão
+          {option.count > 1 ? (
+            <span className="block text-sm text-ink-soft" data-testid="card-installment-detail">
+              {option.count}x de {formatBRL(option.installmentCents)}
+              {option.lastInstallmentCents !== option.installmentCents
+                ? ` (a última de ${formatBRL(option.lastInstallmentCents)})`
+                : ""}
+            </span>
+          ) : null}
+        </span>
         <strong className="font-display text-2xl font-medium" data-testid="card-total">
-          {formatBRL(total)}
+          {formatBRL(option.totalCents)}
         </strong>
       </p>
 
@@ -347,11 +390,17 @@ function CardPanel({
         <HostedCard
           publicId={order.publicId}
           coverFee={coverFee}
-          totalCents={total}
+          installments={option.count}
+          totalCents={option.totalCents}
           disabled={paid}
         />
       ) : (
-        <CardSimulado totalCents={total} disabled={paid} onSubmit={submit} />
+        <CardSimulado
+          totalCents={option.totalCents}
+          installments={option.count}
+          disabled={paid}
+          onSubmit={submit}
+        />
       )}
 
       <div role="alert" aria-live="assertive">
@@ -368,25 +417,34 @@ function CardPanel({
       </div>
       <p className="text-sm text-ink-soft">
         Os dados do cartão vão direto para o processador de pagamento; o número não passa pelo nosso
-        servidor. Parcelas com juros do cartão por conta de quem paga.
+        servidor.
       </p>
     </div>
   );
 }
 
+/** "1x de R$ 100,00 sem juros" / "3x de R$ 35,00 (total R$ 105,00)". */
+function installmentLabel(o: InstallmentOption): string {
+  if (o.count === 1) return `1x de ${formatBRL(o.totalCents)} sem juros`;
+  return `${o.count}x de ${formatBRL(o.installmentCents)} (total ${formatBRL(o.totalCents)})`;
+}
+
 /**
- * Cartão no Asaas: o botão pede o link da fatura e leva a pessoa para a página
- * segura do Asaas. Depois de pagar, o Asaas devolve para o agradecimento (em
- * produção) e o webhook confirma; esta tela também segue conferindo o status.
+ * Cartão no Asaas: as parcelas são escolhidas aqui; o botão pede o link da fatura (já com
+ * o total e as parcelas calculados pela API) e leva a pessoa para a página segura do
+ * Asaas. Depois de pagar, o Asaas devolve para o agradecimento (em produção) e o webhook
+ * confirma; esta tela também segue conferindo o status.
  */
 function HostedCard({
   publicId,
   coverFee,
+  installments,
   totalCents,
   disabled,
 }: {
   publicId: string;
   coverFee: boolean;
+  installments: number;
   totalCents: number;
   disabled?: boolean;
 }) {
@@ -396,7 +454,7 @@ function HostedCard({
   async function go() {
     setBusy(true);
     setError(null);
-    const r = await startCardCheckoutAction(publicId, { coverFee });
+    const r = await startCardCheckoutAction(publicId, { coverFee, installments });
     if (r.ok) {
       window.location.assign(r.url);
       return; // continua "carregando" até a página do Asaas abrir
@@ -408,12 +466,14 @@ function HostedCard({
   return (
     <div className="flex flex-col gap-5" data-testid="card-hosted">
       <p className="text-lg">
-        Você vai para a página segura do Asaas, que processa o pagamento, para digitar os dados do
-        cartão e escolher as parcelas. Ao terminar, volte para esta página: o presente aparece como
-        enviado assim que o pagamento for aprovado.
+        Você vai para a página segura do Asaas, que processa o pagamento, só para digitar os dados
+        do cartão: o valor e as parcelas já vão escolhidos daqui. Ao terminar, volte para esta
+        página: o presente aparece como enviado assim que o pagamento for aprovado.
       </p>
       <Button size="lg" block onClick={go} loading={busy} disabled={disabled}>
-        Pagar {formatBRL(totalCents)} com cartão
+        {installments > 1
+          ? `Pagar ${formatBRL(totalCents)} em ${installments}x com cartão`
+          : `Pagar ${formatBRL(totalCents)} com cartão`}
       </Button>
       <div role="alert" aria-live="assertive">
         {error ? <p className="border-l-2 border-danger pl-5 text-lg">{error}</p> : null}

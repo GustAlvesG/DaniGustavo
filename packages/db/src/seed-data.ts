@@ -188,6 +188,26 @@ export const seedSettings: { key: string; value: unknown; isPublic: boolean }[] 
   // TODO(conteudo): percentual real da tarifa de cartão no Asaas. É o que soma ao valor
   // quando o convidado marca "Quero cobrir a taxa" no pagamento com cartão.
   { key: "payments.card_fee_percent", value: 4.98, isPublic: true },
+  // TODO(conteudo): conferir com as taxas da conta Asaas. Juros (%) que o convidado paga ao
+  // parcelar no cartão, de 2x a 12x (à vista não tem acréscimo). Editável no painel. Os mesmos
+  // valores de DEFAULT_INSTALLMENT_FEES (packages/shared/src/gifts.ts), usados se a chave faltar.
+  {
+    key: "payments.installment_fees",
+    value: {
+      "2": 3.5,
+      "3": 5,
+      "4": 6.5,
+      "5": 8,
+      "6": 9.5,
+      "7": 11,
+      "8": 12.5,
+      "9": 14,
+      "10": 15.5,
+      "11": 17,
+      "12": 18.5,
+    },
+    isPublic: true,
+  },
   // Nomes das categorias da lista de presentes (o filtro de /presentes segue esta ordem).
   {
     key: "gifts.categories",

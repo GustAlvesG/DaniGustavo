@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { OrderStatus, PaymentMethod } from "./gifts.ts";
+import { InstallmentFeeTable, OrderStatus, PaymentMethod } from "./gifts.ts";
 import { AgeRange, RsvpStatus } from "./rsvp.ts";
 import {
   AccommodationItem,
@@ -316,6 +316,10 @@ export interface AdminOrder {
   quantity: number;
   amountCents: number;
   feeCents: number;
+  /** Juros do parcelamento pagos pelo convidado (0 à vista). */
+  interestCents: number;
+  /** Parcelas no cartão (1 = à vista). */
+  installments: number;
   totalCents: number;
   buyerName: string;
   buyerEmail: string;
@@ -446,7 +450,10 @@ export interface DashboardData {
   };
   money: {
     grossCents: number;
-    /** Bruto menos a taxa estimada do cartão (percentual de settings) nos pagamentos com cartão. */
+    /**
+     * Bruto menos a taxa estimada do cartão (percentual de settings) nos pagamentos com cartão;
+     * os juros do parcelamento também saem do líquido (cobrem a tarifa do parcelado).
+     */
     netCents: number;
     cardFeePercent: number;
     paidOrders: number;
@@ -518,6 +525,8 @@ export const SETTINGS_SCHEMAS = {
     .number({ error: "Taxa do cartão: informe um número." })
     .min(0, { error: "Taxa do cartão: não pode ser negativa." })
     .max(20, { error: "Taxa do cartão: até 20%." }),
+  /** Juros (%) que o convidado paga ao parcelar, de 2x a 12x. */
+  "payments.installment_fees": InstallmentFeeTable,
   "gifts.categories": z
     .array(
       z.object({

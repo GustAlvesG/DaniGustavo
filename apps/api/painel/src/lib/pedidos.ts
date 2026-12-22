@@ -43,6 +43,14 @@ export const ROTULO_METODO: Record<PaymentMethod, string> = {
   card: "Cartão",
 };
 
+/** "Pix", "Cartão" ou "Cartão em 3x" (parcelado). */
+export function rotuloForma(
+  p: Pick<AdminOrder, "method"> & Partial<Pick<AdminOrder, "installments">>,
+): string {
+  const n = p.installments ?? 1;
+  return p.method === "card" && n > 1 ? `Cartão em ${n}x` : ROTULO_METODO[p.method];
+}
+
 /**
  * Código curto só para exibição ("PD-7K2M"): os 4 últimos caracteres do publicId (ULID).
  * O link e a busca continuam usando o publicId inteiro.
@@ -61,12 +69,23 @@ export function casaPedido(p: PedidoBusca, busca: string): boolean {
   );
 }
 
-type PedidoValor = Pick<AdminOrder, "status" | "method" | "totalCents">;
+type PedidoValor = Pick<AdminOrder, "status" | "method" | "totalCents"> &
+  Partial<Pick<AdminOrder, "interestCents">>;
+
+/**
+ * Taxa estimada de um pedido pago com cartão: a do cartão sobre o valor sem juros, mais os
+ * juros do parcelamento (cobrem a tarifa do parcelado). Mesma conta do netCents do Início.
+ */
+export function taxaDoCartao(p: PedidoValor, taxaCartaoPercent: number): number {
+  if (p.status !== "paid" || p.method !== "card") return 0;
+  const juros = p.interestCents ?? 0;
+  return cardFeeCents(p.totalCents - juros, taxaCartaoPercent) + juros;
+}
 
 export interface Indicadores {
   /** Soma paga pelos convidados (bruto). */
   recebidoCents: number;
-  /** Taxa estimada do cartão sobre os pagos com cartão. */
+  /** Taxa estimada do cartão sobre os pagos com cartão (com os juros do parcelamento). */
   taxasCents: number;
   liquidoCents: number;
   pagos: number;
@@ -98,7 +117,7 @@ export function indicadores(
     if (p.status === "paid") {
       i.pagos++;
       i.recebidoCents += p.totalCents;
-      if (p.method === "card") i.taxasCents += cardFeeCents(p.totalCents, taxaCartaoPercent);
+      i.taxasCents += taxaDoCartao(p, taxaCartaoPercent);
     } else if (p.status === "pending") {
       i.aguardando++;
       i.aguardandoCents += p.totalCents;

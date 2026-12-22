@@ -17,8 +17,14 @@ import {
   CardPayment,
   CreateOrderRequest,
   ERROR_CODES,
+  installmentOption,
+  MIN_INSTALLMENT_CENTS,
   ORDER_HOLD_MINUTES,
+  orderTotalCents,
   OrderView,
+  parseInstallmentFees,
+  type InstallmentFeeTable,
+  type InstallmentOption,
   type GiftCategory,
   type GiftsResponse,
   type OrderStatus,
@@ -78,15 +84,43 @@ async function setting<T>(db: Database, key: string, fallback: T): Promise<T> {
 export const cardFeePercent = (db: Database) =>
   setting<number>(db, "payments.card_fee_percent", 0).then((v) => Number(v) || 0);
 
+/** Tabela de juros do parcelamento (2x a 12x); sem a chave em settings, a padrão. */
+export const installmentFees = (db: Database): Promise<InstallmentFeeTable> =>
+  setting<unknown>(db, "payments.installment_fees", null).then(parseInstallmentFees);
+
+/**
+ * Plano do cartão calculado no servidor: base = presente + taxa (se a pessoa cobre), e os
+ * juros da tabela por cima quando parcela. O total nunca vem do navegador.
+ */
+async function cardPlan(
+  db: Database,
+  amountCents: number,
+  coverFee: boolean,
+  installments: number,
+): Promise<{ feeCents: number; option: InstallmentOption } | Failure> {
+  const [feePercent, fees] = await Promise.all([cardFeePercent(db), installmentFees(db)]);
+  const feeCents = coverFee ? cardFeeCents(amountCents, feePercent) : 0;
+  const option = installmentOption(amountCents + feeCents, installments, fees);
+  if (!option) {
+    return fail(
+      422,
+      ERROR_CODES.invalidRequest,
+      `Este valor não dá para parcelar em ${installments} vezes: cada parcela precisa ser de pelo menos R$ ${(MIN_INSTALLMENT_CENTS / 100).toFixed(2).replace(".", ",")}. Escolha menos parcelas.`,
+    );
+  }
+  return { feeCents, option };
+}
+
 /* ------------------------------------------------------------------------ */
 /* Lista de presentes                                                        */
 /* ------------------------------------------------------------------------ */
 
 export async function listGifts(db: Database): Promise<Omit<GiftsResponse, "requiresCpf">> {
-  const [rows, categories, feePercent] = await Promise.all([
+  const [rows, categories, feePercent, fees] = await Promise.all([
     db.select().from(gifts).where(eq(gifts.active, true)).orderBy(asc(gifts.sort), asc(gifts.id)),
     setting<GiftCategory[]>(db, "gifts.categories", []),
     cardFeePercent(db),
+    installmentFees(db),
   ]);
   return {
     gifts: rows.map((g) => ({
@@ -102,6 +136,7 @@ export async function listGifts(db: Database): Promise<Omit<GiftsResponse, "requ
     })),
     categories,
     cardFeePercent: feePercent,
+    installmentFees: fees,
   };
 }
 
@@ -134,7 +169,9 @@ export async function orderView(
     quantity: order.quantity,
     amountCents: order.amountCents,
     feeCents: order.feeCents,
-    totalCents: order.amountCents + order.feeCents,
+    interestCents: order.interestCents,
+    installments: order.installments,
+    totalCents: orderTotalCents(order),
     buyerName: order.buyerName,
     message: order.message,
     expiresAt: order.expiresAt.toISOString(),
@@ -149,6 +186,7 @@ export async function orderView(
     card: {
       publicKey: deps.provider.publicKey,
       feePercent: await cardFeePercent(deps.db),
+      installmentFees: await installmentFees(deps.db),
       checkout: deps.provider.createCardCheckout ? "hosted" : "form",
     },
   });
@@ -357,20 +395,21 @@ export async function payWithCard(
     );
   }
 
-  const feePercent = await cardFeePercent(db);
-  const feeCents = card.coverFee ? cardFeeCents(order.amountCents, feePercent) : 0;
+  const plan = await cardPlan(db, order.amountCents, card.coverFee, card.installments);
+  if ("ok" in plan) return plan;
+  const { feeCents, option } = plan;
 
   let charge: ChargeSnapshot;
   try {
     charge = await provider.createCard({
       publicId,
-      amountCents: order.amountCents + feeCents,
+      amountCents: option.totalCents,
       description: `Presente: ${gift.title}`,
       payerEmail: order.buyerEmail,
       token: card.token,
       paymentMethodId: card.paymentMethodId,
       paymentType: card.paymentType,
-      installments: card.installments,
+      installments: option.count,
     });
   } catch (err) {
     console.error(`[pedidos] Falha no cartão do pedido ${publicId}:`, describeError(err));
@@ -382,10 +421,15 @@ export async function payWithCard(
   }
 
   if (charge.status === "approved" || charge.status === "pending") {
-    // A taxa só vale para o cartão: grava antes de aplicar o status.
+    // Taxa e juros só valem para o cartão: grava antes de aplicar o status.
     await db
       .update(giftOrders)
-      .set({ feeCents, feeCovered: card.coverFee })
+      .set({
+        feeCents,
+        feeCovered: card.coverFee,
+        installments: option.count,
+        interestCents: option.surchargeCents,
+      })
       .where(eq(giftOrders.id, order.id));
   }
 
@@ -409,13 +453,13 @@ export async function payWithCard(
 
 /**
  * Cartão na página hospedada do provedor (Asaas): cria (ou reaproveita) a cobrança de cartão
- * do pedido e devolve o link. A taxa escolhida fica no pedido; se no fim a pessoa pagar
- * com Pix, `applyCharge` zera a taxa.
+ * do pedido, à vista ou parcelada, e devolve o link. Taxa, parcelas e juros escolhidos ficam
+ * no pedido; se no fim a pessoa pagar com Pix, `applyCharge` zera taxa e juros.
  */
 export async function startCardCheckout(
   deps: OrderDeps,
   publicId: string,
-  coverFee: boolean,
+  choice: { coverFee: boolean; installments: number },
 ): Promise<Result<{ url: string }>> {
   const { db, provider, now, env } = deps;
   if (!provider.createCardCheckout) {
@@ -437,18 +481,26 @@ export async function startCardCheckout(
         : "Este pedido expirou. Volte à lista de presentes e escolha de novo.",
     );
   }
-  const feeCents = coverFee ? cardFeeCents(order.amountCents, await cardFeePercent(db)) : 0;
+  const plan = await cardPlan(db, order.amountCents, choice.coverFee, choice.installments);
+  if ("ok" in plan) return plan;
+  const { feeCents, option } = plan;
   try {
     const charge = await provider.createCardCheckout({
       publicId,
-      amountCents: order.amountCents + feeCents,
+      amountCents: option.totalCents,
+      installments: option.count,
       description: `Presente: ${loaded.gift.title}`,
       baseChargeId: order.providerOrderId,
       successUrl: hostedReturnUrl(env.SITE_URL, publicId),
     });
     await db
       .update(giftOrders)
-      .set({ feeCents, feeCovered: coverFee })
+      .set({
+        feeCents,
+        feeCovered: choice.coverFee,
+        installments: option.count,
+        interestCents: option.surchargeCents,
+      })
       .where(and(eq(giftOrders.id, order.id), eq(giftOrders.status, "pending")));
     return { ok: true, url: charge.checkoutUrl };
   } catch (err) {
@@ -525,8 +577,10 @@ export async function applyCharge(
             status: "paid",
             paidAt: now(),
             method: charge.method,
-            // A taxa é só do cartão: escolheu no cartão e pagou no Pix, não há taxa.
-            ...(charge.method === "pix" ? { feeCents: 0, feeCovered: false } : {}),
+            // Taxa e juros são só do cartão: escolheu no cartão e pagou no Pix, não há.
+            ...(charge.method === "pix"
+              ? { feeCents: 0, feeCovered: false, installments: 1, interestCents: 0 }
+              : {}),
             providerOrderId: charge.providerOrderId,
             statusDetail: charge.statusDetail,
             pixCode: null,
@@ -534,8 +588,18 @@ export async function applyCharge(
             pixTicketUrl: null,
           })
           .where(eq(giftOrders.id, order.id));
+        if (
+          charge.method === "card" &&
+          charge.amountCents &&
+          charge.amountCents !== orderTotalCents(order)
+        ) {
+          console.warn(
+            `[pedidos] Pedido ${order.publicId}: o provedor cobrou ${charge.amountCents} centavos e o pedido diz ${orderTotalCents(order)}.`,
+          );
+        }
         const gross =
-          charge.amountCents || order.amountCents + (charge.method === "pix" ? 0 : order.feeCents);
+          charge.amountCents ||
+          (charge.method === "pix" ? order.amountCents : orderTotalCents(order));
         await tx
           .insert(payments)
           .ignore()

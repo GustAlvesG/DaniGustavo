@@ -2,8 +2,14 @@
  * Campos de cada seção (o corpo do modal de edição). Recebe o rascunho (cópia só das chaves da
  * seção) e `set(chave, valor)`; quem salva é o ModalSecao. Toda chave de settings tem campo aqui.
  */
-import type { SettingsKey } from "@casamento/shared";
+import {
+  INSTALLMENT_FEE_KEYS,
+  installmentOption,
+  parseInstallmentFees,
+  type SettingsKey,
+} from "@casamento/shared";
 import { useState } from "react";
+import { formatBRL } from "../../format.ts";
 import { normalizar } from "../../lib/texto.ts";
 import { Checkbox, Field, Icon, Input, SearchInput, Select, Textarea } from "../../ui/index.ts";
 import {
@@ -78,19 +84,22 @@ export function CamposDaSecao({ id, valores: v, set, usoCategorias }: PropsCampo
       return <Categorias v={v} set={set} uso={usoCategorias} />;
     case "pagamento":
       return (
-        <Field
-          label="Taxa do cartão (%)"
-          hint="Somada quando o convidado escolhe cobrir a taxa; também desconta no valor líquido do Início e dos pedidos. De 0 a 20."
-        >
-          <CampoNumero
-            value={
-              typeof v["payments.card_fee_percent"] === "number"
-                ? v["payments.card_fee_percent"]
-                : null
-            }
-            onChange={(n) => set("payments.card_fee_percent", n)}
-          />
-        </Field>
+        <>
+          <Field
+            label="Taxa do cartão (%)"
+            hint="Somada quando o convidado escolhe cobrir a taxa; também desconta no valor líquido do Início e dos pedidos. De 0 a 20."
+          >
+            <CampoNumero
+              value={
+                typeof v["payments.card_fee_percent"] === "number"
+                  ? v["payments.card_fee_percent"]
+                  : null
+              }
+              onChange={(n) => set("payments.card_fee_percent", n)}
+            />
+          </Field>
+          <JurosParcelamento v={v} set={set} />
+        </>
       );
     case "traje":
       return <Traje v={v} set={set} />;
@@ -235,6 +244,63 @@ function Locais({ v, set }: P) {
         o link do mapa.
       </p>
     </>
+  );
+}
+
+/** Presente de exemplo na tabela de juros (R$ 100,00). */
+const EXEMPLO_CENTS = 10_000;
+
+/**
+ * Tabela de juros do parcelamento: um percentual por número de parcelas (2x a 12x), com o
+ * exemplo de um presente de R$ 100,00 ao lado.
+ */
+function JurosParcelamento({ v, set }: P) {
+  const atual = obj(v["payments.installment_fees"]);
+  const tabela = parseInstallmentFees(atual);
+  return (
+    <div>
+      <p className="sutil-p">
+        <strong>Juros do parcelamento no cartão (%).</strong> Somados ao valor quando o convidado
+        parcela (à vista não tem acréscimo). Confira com as taxas de parcelamento da conta no Asaas.
+        Até 12x; parcelas abaixo de R$ 5,00 não aparecem para o convidado.
+      </p>
+      <div className="tabela-caixa">
+        <table className="tabela" data-testid="installment-fees">
+          <thead>
+            <tr>
+              <th scope="col">Parcelas</th>
+              <th scope="col">Juros (%)</th>
+              <th scope="col">Exemplo: presente de {formatBRL(EXEMPLO_CENTS)}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {INSTALLMENT_FEE_KEYS.map((k) => {
+              const opcao = installmentOption(EXEMPLO_CENTS, Number(k), tabela);
+              const valor = atual[k];
+              return (
+                <tr key={k}>
+                  <td>
+                    <strong>{k}x</strong>
+                  </td>
+                  <td>
+                    <CampoNumero
+                      aria-label={`Juros em ${k}x (%)`}
+                      value={typeof valor === "number" ? valor : null}
+                      onChange={(n) => set("payments.installment_fees", { ...atual, [k]: n })}
+                    />
+                  </td>
+                  <td>
+                    {opcao
+                      ? `${k}x de ${formatBRL(opcao.installmentCents)} · total ${formatBRL(opcao.totalCents)}`
+                      : "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 

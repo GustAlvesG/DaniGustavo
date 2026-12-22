@@ -57,6 +57,8 @@ export async function listActivity(db: Database, limit: number): Promise<AdminAc
         buyerName: giftOrders.buyerName,
         amount: giftOrders.amountCents,
         fee: giftOrders.feeCents,
+        interest: giftOrders.interestCents,
+        installments: giftOrders.installments,
         method: giftOrders.method,
         status: giftOrders.status,
         message: giftOrders.message,
@@ -107,7 +109,7 @@ export async function listActivity(db: Database, limit: number): Promise<AdminAc
   }
   for (const o of orders) {
     const linhas = [
-      `${brl.format((o.amount + o.fee) / 100)} no ${o.method === "card" ? "cartão" : "Pix"}`,
+      `${brl.format((o.amount + o.fee + o.interest) / 100)} no ${o.method === "card" ? (o.installments > 1 ? `cartão em ${o.installments}x` : "cartão") : "Pix"}`,
     ];
     if (o.status === "refunded") linhas.push("Reembolsado depois.");
     if (o.message?.trim()) linhas.push(`“${short(o.message.trim())}”`);

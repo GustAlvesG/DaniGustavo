@@ -61,6 +61,7 @@ export async function dashboard(db: Database): Promise<DashboardData> {
         .select({
           amount: giftOrders.amountCents,
           fee: giftOrders.feeCents,
+          interest: giftOrders.interestCents,
           method: giftOrders.method,
         })
         .from(giftOrders)
@@ -73,6 +74,7 @@ export async function dashboard(db: Database): Promise<DashboardData> {
           giftTitle: gifts.title,
           amount: giftOrders.amountCents,
           fee: giftOrders.feeCents,
+          interest: giftOrders.interestCents,
           message: giftOrders.message,
           paidAt: giftOrders.paidAt,
         })
@@ -127,9 +129,11 @@ export async function dashboard(db: Database): Promise<DashboardData> {
   let grossCents = 0;
   let netCents = 0;
   for (const o of paid) {
-    const gross = o.amount + o.fee;
+    const gross = o.amount + o.fee + o.interest;
     grossCents += gross;
-    netCents += o.method === "card" ? gross - cardFeeCents(gross, feePercent) : gross;
+    // Os juros do parcelamento cobrem a tarifa extra do parcelado: saem do líquido.
+    const card = gross - o.interest;
+    netCents += o.method === "card" ? card - cardFeeCents(card, feePercent) : gross;
   }
 
   return {
@@ -147,7 +151,7 @@ export async function dashboard(db: Database): Promise<DashboardData> {
       publicId: r.publicId,
       buyerName: r.buyerName,
       giftTitle: r.giftTitle,
-      totalCents: r.amount + r.fee,
+      totalCents: r.amount + r.fee + r.interest,
       message: r.message,
       paidAt: (r.paidAt ?? new Date(0)).toISOString(),
     })),

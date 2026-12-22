@@ -57,6 +57,13 @@
       "when": 1797345399560,
       "tag": "0007_painel_novo",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1797957764889,
+      "tag": "0008_parcelamento",
+      "breakpoints": true
     }
   ]
 }
